@@ -10,27 +10,27 @@ See: .planning/PROJECT.md (updated 2026-03-02)
 ## Current Position
 
 Phase: 1 of 6 (Foundation)
-Plan: 1 of TBD in current phase
+Plan: 2 of TBD in current phase
 Status: In progress
-Last activity: 2026-03-03 — Plan 01 complete: project scaffold + config.yaml
+Last activity: 2026-03-03 — Plan 02 complete: config loader, ProviderAdapter interface, HetznerAdapter
 
-Progress: [█░░░░░░░░░] 5%
+Progress: [██░░░░░░░░] 10%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1
-- Average duration: 1 min
-- Total execution time: 1 min
+- Total plans completed: 2
+- Average duration: 2 min
+- Total execution time: 4 min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 1 | 1 min | 1 min |
+| 01-foundation | 2 | 4 min | 2 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (1 min)
+- Last 5 plans: 01-01 (1 min), 01-02 (3 min)
 - Trend: —
 
 *Updated after each plan completion*
@@ -49,6 +49,9 @@ Recent decisions affecting current work:
 - [01-01] PEP 517 setuptools backend (no setup.py) — modern Python packaging standard
 - [01-01] rotation_queue uses "provider:location" string format — extensible to any cloud provider without code changes
 - [01-01] VPN secrets in config.yaml vpn section — constant across rotations, only IP changes on rotation
+- [01-02] typing.List/Dict/Set used instead of built-in generics — Python 3.9 system compatibility for tests
+- [01-02] Placeholder validator rejects YOUR_* values at load_config() time — early failure vs late API error
+- [01-02] HetznerAdapter polls status every 5s up to 150s — balances latency vs reliability for server provisioning
 
 ### Pending Todos
 
@@ -61,5 +64,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Completed 01-01-PLAN.md — project scaffold + config.yaml
+Stopped at: Completed 01-02-PLAN.md — config loader, ProviderAdapter interface, HetznerAdapter
 Resume file: None

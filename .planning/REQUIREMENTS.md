@@ -17,8 +17,8 @@
 - [x] **CONF-02**: Config file defines the rotation queue as an ordered list of provider+location slots (e.g. `hetzner:hel1`, `vultr:ams`, `hetzner:fsn1`)
 - [x] **CONF-03**: Config file holds VPN secrets: VLESS UUID, Reality keypair, domain name
 - [x] **CONF-04**: Config file holds Cloudflare credentials: API key, zone ID, record name
-- [ ] **CONF-05**: Adding a new location within an existing provider requires only a config edit — no code changes
-- [ ] **CONF-06**: Adding a new provider requires writing one adapter module — no changes to rotation logic, bot, or other code
+- [x] **CONF-05**: Adding a new location within an existing provider requires only a config edit — no code changes
+- [x] **CONF-06**: Adding a new provider requires writing one adapter module — no changes to rotation logic, bot, or other code
 
 ### Reporting
 
@@ -96,8 +96,8 @@ Updated during roadmap creation: 2026-03-02
 | CONF-02 | Phase 1 | Complete (01-01) |
 | CONF-03 | Phase 1 | Complete (01-01) |
 | CONF-04 | Phase 1 | Complete (01-01) |
-| CONF-05 | Phase 1 | Pending |
-| CONF-06 | Phase 1 | Pending |
+| CONF-05 | Phase 1 | Complete (01-02) |
+| CONF-06 | Phase 1 | Complete (01-02) |
 | BOT-01 | Phase 2 | Pending |
 | BOT-02 | Phase 2 | Pending |
 | BOT-03 | Phase 2 | Pending |
@@ -128,4 +128,4 @@ Updated during roadmap creation: 2026-03-02
 
 ---
 *Requirements defined: 2026-03-02*
-*Last updated: 2026-03-03 — CONF-01 through CONF-04 marked complete after 01-01 execution*
+*Last updated: 2026-03-03 — CONF-05 and CONF-06 marked complete after 01-02 execution*
