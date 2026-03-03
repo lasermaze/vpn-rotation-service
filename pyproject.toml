@@ -22,6 +22,9 @@ dev = [
     "pytest-asyncio>=0.23",
 ]
 
+[project.scripts]
+vpn-bot = "src.main:main"
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["src*"]
