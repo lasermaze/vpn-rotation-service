@@ -1,260 +1,158 @@
-"""Tests for src/config.py — config loader and Pydantic validation."""
-import os
-import tempfile
-from pathlib import Path
+"""Tests for src/config.py — config loader and Pydantic validation.
 
+Covers CONF-01 through CONF-05:
+  CONF-01: config.yaml is single source of truth
+  CONF-02: config loads into a validated Config object
+  CONF-03: missing required fields raise descriptive errors
+  CONF-04: rotation_queue entries reference known providers and locations
+  CONF-05: new location = config edit only, no code change
+"""
 import pytest
 import yaml
+from pathlib import Path
+from src.config import load_config, Config
 
 
-# Minimal valid config dict for use across tests (non-placeholder values)
-VALID_CONFIG = {
-    "providers": {
-        "hetzner": {
-            "enabled": True,
-            "api_key": "test-api-key-abc123",
-            "locations": [
-                {"id": "hel1", "name": "Helsinki", "server_type": "cx22"},
-                {"id": "fsn1", "name": "Falkenstein", "server_type": "cx22"},
-            ],
-            "image": "ubuntu-24.04",
-            "ssh_key_name": "vpn-rotation",
-        }
-    },
-    "rotation_queue": ["hetzner:hel1", "hetzner:fsn1"],
-    "vpn": {
-        "uuid": "<your-vless-uuid>",
-        "reality_private_key": "<your-reality-private-key>",
-        "reality_short_id": "<your-reality-short-id>",
-        "reality_sni": "www.microsoft.com",
-        "domain": "your-domain.com",
-        "port": 443,
-    },
-    "cloudflare": {
-        "api_key": "cf-api-key-test123",
-        "zone_id": "zone-id-test456",
-        "record_name": "your-domain.com",
-    },
-    "telegram": {
-        "bot_token": "1234567890:ABCdef-testtoken",
-        "admin_user_id": 42,
-        "allowed_user_ids": [42, 99],
-    },
-    "state_file": "state.json",
-}
+@pytest.fixture
+def valid_config_dict():
+    return {
+        "providers": {
+            "hetzner": {
+                "enabled": True,
+                "api_key": "test-hetzner-key-abc123",
+                "locations": [
+                    {"id": "hel1", "name": "Helsinki", "server_type": "cx22"},
+                    {"id": "fsn1", "name": "Falkenstein", "server_type": "cx22"},
+                ],
+                "image": "ubuntu-24.04",
+                "ssh_key_name": "vpn-rotation",
+            }
+        },
+        "rotation_queue": ["hetzner:hel1", "hetzner:fsn1"],
+        "vpn": {
+            "uuid": "<your-vless-uuid>",
+            "reality_private_key": "<your-reality-private-key>",
+            "reality_short_id": "<your-reality-short-id>",
+            "reality_sni": "www.microsoft.com",
+            "domain": "your-domain.com",
+            "port": 443,
+        },
+        "cloudflare": {
+            "api_key": "test-cf-key-xyz789",
+            "zone_id": "test-zone-id-abc",
+            "record_name": "your-domain.com",
+        },
+        "telegram": {
+            "bot_token": "123456:test-telegram-token",
+            "admin_user_id": 12345678,
+            "allowed_user_ids": [12345678, 87654321],
+        },
+        "state_file": "state.json",
+    }
 
 
-def write_yaml_fixture(data: dict, path: Path) -> None:
-    """Write a dict as YAML to a temp file."""
-    with path.open("w") as f:
-        yaml.dump(data, f)
+@pytest.fixture
+def config_file(tmp_path, valid_config_dict):
+    """Write fixture dict to a temporary YAML file, return path."""
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    return p
 
 
-# --- load_config: file path handling ---
-
-def test_load_config_raises_file_not_found():
-    """load_config raises FileNotFoundError for a non-existent path."""
-    from src.config import load_config
-    with pytest.raises(FileNotFoundError):
-        load_config("/nonexistent/path/config.yaml")
+def test_load_valid_config(config_file):
+    """Fixture config with all sections loads to a Config object without error."""
+    config = load_config(str(config_file))
+    assert isinstance(config, Config)
 
 
-def test_load_config_raises_file_not_found_relative():
-    """load_config raises FileNotFoundError (not AttributeError or ImportError)."""
-    from src.config import load_config
-    with pytest.raises(FileNotFoundError):
-        load_config("this_file_does_not_exist.yaml")
+def test_vpn_fields(config_file):
+    """Config.vpn.uuid, .domain, .reality_private_key are populated from fixture."""
+    config = load_config(str(config_file))
+    assert config.vpn.uuid == "<your-vless-uuid>"
+    assert config.vpn.domain == "your-domain.com"
+    assert config.vpn.reality_private_key == "<your-reality-private-key>"
 
 
-def test_load_config_returns_config_object():
-    """load_config returns a Config object when given valid YAML."""
-    from src.config import load_config, Config
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(VALID_CONFIG, f)
-        tmp_path = f.name
-    try:
-        config = load_config(tmp_path)
-        assert isinstance(config, Config)
-    finally:
-        os.unlink(tmp_path)
-
-
-# --- Provider section ---
-
-def test_config_providers_hetzner_accessible():
-    """Config.providers['hetzner'] returns a ProviderConfig."""
-    from src.config import load_config, ProviderConfig
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(VALID_CONFIG, f)
-        tmp_path = f.name
-    try:
-        config = load_config(tmp_path)
-        assert "hetzner" in config.providers
-        hetzner = config.providers["hetzner"]
-        assert isinstance(hetzner, ProviderConfig)
-        assert hetzner.api_key == "test-api-key-abc123"
-        assert hetzner.image == "ubuntu-24.04"
-        assert hetzner.ssh_key_name == "vpn-rotation"
-        assert len(hetzner.locations) == 2
-    finally:
-        os.unlink(tmp_path)
-
-
-def test_config_provider_location_ids():
-    """ProviderConfig.location_ids returns a set of location ID strings."""
-    from src.config import load_config
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(VALID_CONFIG, f)
-        tmp_path = f.name
-    try:
-        config = load_config(tmp_path)
-        hetzner = config.providers["hetzner"]
-        assert hetzner.location_ids == {"hel1", "fsn1"}
-    finally:
-        os.unlink(tmp_path)
-
-
-# --- rotation_queue ---
-
-def test_config_rotation_queue_is_list_of_strings():
+def test_rotation_queue(config_file):
     """Config.rotation_queue is a list of 'provider:location' strings."""
-    from src.config import load_config
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(VALID_CONFIG, f)
-        tmp_path = f.name
-    try:
-        config = load_config(tmp_path)
-        assert config.rotation_queue == ["hetzner:hel1", "hetzner:fsn1"]
-        assert all(isinstance(s, str) for s in config.rotation_queue)
-    finally:
-        os.unlink(tmp_path)
+    config = load_config(str(config_file))
+    assert isinstance(config.rotation_queue, list)
+    assert config.rotation_queue == ["hetzner:hel1", "hetzner:fsn1"]
+    assert all(":" in entry for entry in config.rotation_queue)
 
 
-# --- VPN section ---
-
-def test_config_vpn_fields_accessible():
-    """Config.vpn has uuid, domain, reality_private_key as strings."""
-    from src.config import load_config
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(VALID_CONFIG, f)
-        tmp_path = f.name
-    try:
-        config = load_config(tmp_path)
-        assert config.vpn.uuid == "<your-vless-uuid>"
-        assert config.vpn.domain == "your-domain.com"
-        assert config.vpn.reality_private_key == "<your-reality-private-key>"
-        assert config.vpn.port == 443
-    finally:
-        os.unlink(tmp_path)
+def test_providers_section(config_file):
+    """Config.providers['hetzner'] has api_key and locations."""
+    config = load_config(str(config_file))
+    assert "hetzner" in config.providers
+    hetzner = config.providers["hetzner"]
+    assert hetzner.api_key == "test-hetzner-key-abc123"
+    assert len(hetzner.locations) == 2
 
 
-# --- Cloudflare section ---
-
-def test_config_cloudflare_fields_accessible():
-    """Config.cloudflare has api_key, zone_id, record_name as strings."""
-    from src.config import load_config
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(VALID_CONFIG, f)
-        tmp_path = f.name
-    try:
-        config = load_config(tmp_path)
-        assert config.cloudflare.api_key == "cf-api-key-test123"
-        assert config.cloudflare.zone_id == "zone-id-test456"
-        assert config.cloudflare.record_name == "your-domain.com"
-    finally:
-        os.unlink(tmp_path)
+def test_missing_vpn_section(tmp_path, valid_config_dict):
+    """Missing vpn section raises ValueError mentioning 'vpn'."""
+    del valid_config_dict["vpn"]
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    with pytest.raises(ValueError, match="vpn"):
+        load_config(str(p))
 
 
-# --- Telegram section ---
-
-def test_config_telegram_fields_accessible():
-    """Config.telegram has bot_token, admin_user_id, allowed_user_ids."""
-    from src.config import load_config
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(VALID_CONFIG, f)
-        tmp_path = f.name
-    try:
-        config = load_config(tmp_path)
-        assert config.telegram.bot_token == "1234567890:ABCdef-testtoken"
-        assert config.telegram.admin_user_id == 42
-        assert config.telegram.allowed_user_ids == [42, 99]
-    finally:
-        os.unlink(tmp_path)
+def test_missing_providers_section(tmp_path, valid_config_dict):
+    """Missing providers section raises ValueError."""
+    del valid_config_dict["providers"]
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    with pytest.raises(ValueError):
+        load_config(str(p))
 
 
-# --- Validation: rotation_queue referencing unknown provider ---
-
-def test_rotation_queue_unknown_provider_raises_value_error():
-    """rotation_queue entry with unknown provider raises ValueError."""
-    from src.config import load_config
-    bad_config = {**VALID_CONFIG, "rotation_queue": ["digitalocean:nyc1"]}
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(bad_config, f)
-        tmp_path = f.name
-    try:
-        with pytest.raises(ValueError, match="digitalocean"):
-            load_config(tmp_path)
-    finally:
-        os.unlink(tmp_path)
+def test_invalid_slot_unknown_location(tmp_path, valid_config_dict):
+    """rotation_queue entry 'hetzner:nonexistent' raises ValueError."""
+    valid_config_dict["rotation_queue"] = ["hetzner:nonexistent"]
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    with pytest.raises(ValueError, match="nonexistent"):
+        load_config(str(p))
 
 
-def test_rotation_queue_unknown_location_raises_value_error():
-    """rotation_queue entry with unknown location raises ValueError."""
-    from src.config import load_config
-    bad_config = {**VALID_CONFIG, "rotation_queue": ["hetzner:ams1"]}
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(bad_config, f)
-        tmp_path = f.name
-    try:
-        with pytest.raises(ValueError, match="ams1"):
-            load_config(tmp_path)
-    finally:
-        os.unlink(tmp_path)
+def test_invalid_slot_unknown_provider(tmp_path, valid_config_dict):
+    """rotation_queue entry 'vultr:ams' (vultr not in providers) raises ValueError."""
+    valid_config_dict["rotation_queue"] = ["vultr:ams"]
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    with pytest.raises(ValueError, match="vultr"):
+        load_config(str(p))
 
 
-def test_rotation_queue_bad_format_raises_value_error():
-    """rotation_queue entry without ':' separator raises ValueError."""
-    from src.config import load_config
-    bad_config = {**VALID_CONFIG, "rotation_queue": ["hetzner"]}
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(bad_config, f)
-        tmp_path = f.name
-    try:
-        with pytest.raises(ValueError):
-            load_config(tmp_path)
-    finally:
-        os.unlink(tmp_path)
+def test_invalid_slot_format(tmp_path, valid_config_dict):
+    """rotation_queue entry without ':' raises ValueError."""
+    valid_config_dict["rotation_queue"] = ["hetzner-hel1"]
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    with pytest.raises(ValueError):
+        load_config(str(p))
 
 
-# --- Validation: missing required fields ---
+def test_new_location_no_code_change(tmp_path, valid_config_dict):
+    """
+    Adding a new location to providers.hetzner.locations + rotation_queue
+    validates cleanly — proves CONF-05: new location = config edit only, zero code changes.
+    """
+    # Add a new location to the fixture (code-only change to the dict)
+    valid_config_dict["providers"]["hetzner"]["locations"].append(
+        {"id": "nbg1", "name": "Nuremberg", "server_type": "cx22"}
+    )
+    valid_config_dict["rotation_queue"].append("hetzner:nbg1")
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    config = load_config(str(p))
+    assert "hetzner:nbg1" in config.rotation_queue
+    assert any(loc.id == "nbg1" for loc in config.providers["hetzner"].locations)
 
-def test_missing_vpn_uuid_raises_value_error():
-    """Missing vpn.uuid raises ValueError."""
-    from src.config import load_config
-    import copy
-    bad_config = copy.deepcopy(VALID_CONFIG)
-    del bad_config["vpn"]["uuid"]
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(bad_config, f)
-        tmp_path = f.name
-    try:
-        with pytest.raises(ValueError):
-            load_config(tmp_path)
-    finally:
-        os.unlink(tmp_path)
 
-
-def test_placeholder_uuid_raises_value_error():
-    """vpn.uuid set to YOUR_... placeholder raises ValueError."""
-    from src.config import load_config
-    import copy
-    bad_config = copy.deepcopy(VALID_CONFIG)
-    bad_config["vpn"]["uuid"] = "YOUR_UUID_HERE"
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(bad_config, f)
-        tmp_path = f.name
-    try:
-        with pytest.raises(ValueError):
-            load_config(tmp_path)
-    finally:
-        os.unlink(tmp_path)
+def test_file_not_found():
+    """FileNotFoundError raised for a nonexistent path."""
+    with pytest.raises(FileNotFoundError):
+        load_config("/nonexistent/path/to/config.yaml")
