@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-03-03T02:56:38.386Z"
+last_updated: "2026-03-03T03:00:33.829Z"
 progress:
   total_phases: 3
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 6
-  completed_plans: 5
+  completed_plans: 6
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 3 — Server Provisioning
+**Current focus:** Phase 4 — DNS Update (next up)
 
 ## Current Position
 
 Phase: 3 of 6 (Server Provisioning)
-Plan: 1 of TBD in current phase
-Status: In Progress
-Last activity: 2026-03-03 — Phase 3 plan 01 complete: state persistence (src/state.py) + rotation engine (src/rotation.py)
+Plan: 2 of 2 in current phase — Phase 3 COMPLETE
+Status: Complete
+Last activity: 2026-03-03 — Phase 3 plan 02 complete: unit tests (tests/test_rotation.py) + bot /status and /rotate handlers wired
 
-Progress: [███████░░░] 42%
+Progress: [█████████░] 58%
 
 ## Performance Metrics
 
@@ -50,6 +50,7 @@ Progress: [███████░░░] 42%
 *Updated after each plan completion*
 
 | 03-server-provisioning | 1 | 2 min | 2 min |
+| Phase 03-server-provisioning P02 | 2 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -77,6 +78,8 @@ Recent decisions affecting current work:
 - [Phase 03-server-provisioning]: rotate() does not call save_state() — kept pure and testable; caller saves state
 - [Phase 03-server-provisioning]: asyncio.to_thread wraps blocking I/O (Hetzner adapter, paramiko SSH) to avoid blocking event loop
 - [Phase 03-server-provisioning]: Xray VLESS+Reality config built inline from VpnConfig fields — no separate template file
+- [Phase 03-server-provisioning]: asyncio.create_task used for background rotation so handler returns immediately during 2-5min provisioning
+- [Phase 03-server-provisioning]: save_state() called only on successful rotation — failed rotation leaves previous state.json intact
 
 ### Pending Todos
 
@@ -89,5 +92,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Phase 3 plan 01 complete — rotation state + engine (PRV-01 to PRV-06) implemented.
+Stopped at: Phase 3 plan 02 complete — unit tests + /status and /rotate bot handlers (PRV-01, PRV-02, PRV-05, PRV-06 satisfied).
 Resume file: None
