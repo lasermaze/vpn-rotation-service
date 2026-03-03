@@ -29,6 +29,7 @@ class ProviderConfig(BaseModel):
 class VpnConfig(BaseModel):
     uuid: str
     reality_private_key: str
+    reality_public_key: str = ""
     reality_short_id: str
     reality_sni: str
     domain: str
