@@ -76,10 +76,11 @@ Plans:
   2. The domain A record TTL is 60 seconds (set once in Cloudflare, not changed per rotation)
   3. All registered users receive a vless:// link immediately after the DNS update
   4. The vless:// link contains the same UUID and Reality keypair as before — only the endpoint changes
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-(Defined during plan-phase)
+- [ ] 04-01-PLAN.md — DNS updater (src/dns.py) + vless URI builder (src/vless.py) utility modules
+- [ ] 04-02-PLAN.md — Unit tests for dns.py and vless.py + wire both into bot.py rotation handler
 
 ### Phase 5: User Outage Reporting
 **Goal**: Any registered user can trigger the rotation flow from Telegram, with confirmation prompt, real-time progress notification, and a completion broadcast to all users
@@ -120,6 +121,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. Foundation | 3/3 | Complete | 2026-03-03 |
 | 2. Bot Core | 1/1 | Complete | 2026-03-03 |
 | 3. Server Provisioning | 2/2 | Complete    | 2026-03-03 |
-| 4. DNS + Config Distribution | TBD | Not started | - |
+| 4. DNS + Config Distribution | 0/2 | Not started | - |
 | 5. User Outage Reporting | TBD | Not started | - |
 | 6. Admin Controls | TBD | Not started | - |
