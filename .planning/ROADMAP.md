@@ -12,8 +12,8 @@ Build a Telegram-bot-controlled VPN rotation system from the ground up. The jour
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Foundation** - Config schema that every other component reads from
-- [ ] **Phase 2: Bot Core** - Telegram bot with allowlist enforcement and admin/user roles
+- [x] **Phase 1: Foundation** - Config schema that every other component reads from
+- [x] **Phase 2: Bot Core** - Telegram bot with allowlist enforcement and admin/user roles
 - [ ] **Phase 3: Server Provisioning** - Full destroy → provision → Xray install → verify lifecycle
 - [ ] **Phase 4: DNS + Config Distribution** - DNS update and vless:// link delivery after rotation
 - [ ] **Phase 5: User Outage Reporting** - User-triggered rotation flow with confirmation and notifications
@@ -46,10 +46,10 @@ Plans:
   2. Admin commands (e.g. view server status) are unavailable to regular users
   3. Regular user commands are available to regular users and admin alike
   4. The bot stays running and routes commands correctly after a restart
-**Plans**: TBD
+**Plans**: 1 plan
 
 Plans:
-(Defined during plan-phase)
+- [x] 02-01-PLAN.md — Bot core: allowlist filter, admin guard, /start /help /status handlers, vpn-bot entry point
 
 ### Phase 3: Server Provisioning
 **Goal**: The system can destroy the current VPS and provision a fresh one with Xray installed and verified — using the Hetzner adapter, with rotation queue position persisted across restarts
@@ -117,7 +117,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 3/3 | Complete | 2026-03-03 |
-| 2. Bot Core | TBD | Not started | - |
+| 2. Bot Core | 1/1 | Complete | 2026-03-03 |
 | 3. Server Provisioning | TBD | Not started | - |
 | 4. DNS + Config Distribution | TBD | Not started | - |
 | 5. User Outage Reporting | TBD | Not started | - |

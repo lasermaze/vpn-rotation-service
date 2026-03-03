@@ -5,7 +5,7 @@ milestone_name: milestone
 status: unknown
 last_updated: "2026-03-03T02:39:22.289Z"
 progress:
-  total_phases: 2
+  total_phases: 6
   completed_phases: 2
   total_plans: 4
   completed_plans: 4
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 2 — Bot Core
+**Current focus:** Phase 3 — Server Provisioning
 
 ## Current Position
 
-Phase: 2 of 6 (Bot Core)
-Plan: 1 of TBD in current phase
-Status: In progress
-Last activity: 2026-03-03 — Plan 02-01 complete: bot core (src/bot.py, src/main.py) — allowlist filter, admin guard, command routing
+Phase: 3 of 6 (Server Provisioning)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-03-03 — Phase 2 complete: bot core (src/bot.py, src/main.py) — allowlist filter, admin guard, command routing
 
-Progress: [████░░░░░░] 20%
+Progress: [██████░░░░] 33%
 
 ## Performance Metrics
 
@@ -84,5 +84,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Completed 02-01-PLAN.md — bot core (src/bot.py, src/main.py) — allowlist filter, admin guard, command routing
+Stopped at: Phase 2 complete — bot core verified (BOT-01, BOT-02, BOT-03). Ready to plan Phase 3: Server Provisioning.
 Resume file: None
