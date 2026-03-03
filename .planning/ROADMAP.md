@@ -1,0 +1,122 @@
+# Roadmap: Resilient VPN Service with Auto-Rotation
+
+## Overview
+
+Build a Telegram-bot-controlled VPN rotation system from the ground up. The journey starts with the config schema that everything reads from, builds a bot capable of routing commands and enforcing access, implements the full server provisioning lifecycle (destroy → provision → install Xray → verify), wires in DNS and vless:// config distribution, then layers on user outage reporting and admin controls. When all six phases are complete, a user can report "internet not working" in Telegram and have a working VPN connection on a new IP within minutes — with zero manual intervention.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Foundation** - Config schema that every other component reads from
+- [ ] **Phase 2: Bot Core** - Telegram bot with allowlist enforcement and admin/user roles
+- [ ] **Phase 3: Server Provisioning** - Full destroy → provision → Xray install → verify lifecycle
+- [ ] **Phase 4: DNS + Config Distribution** - DNS update and vless:// link delivery after rotation
+- [ ] **Phase 5: User Outage Reporting** - User-triggered rotation flow with confirmation and notifications
+- [ ] **Phase 6: Admin Controls** - Server status, manual rotation, user management, admin notifications
+
+## Phase Details
+
+### Phase 1: Foundation
+**Goal**: A single config file defines all provider credentials, VPN secrets, DNS credentials, and the rotation queue — giving every downstream component a reliable, validated source of truth
+**Depends on**: Nothing (first phase)
+**Requirements**: CONF-01, CONF-02, CONF-03, CONF-04, CONF-05, CONF-06
+**Success Criteria** (what must be TRUE):
+  1. A single config file can be edited to add a new provider location (e.g. `hetzner:fsn1`) without touching any code
+  2. The config file holds all VPN secrets (UUID, Reality keypair, domain) and Cloudflare credentials in one place
+  3. Adding a new cloud provider requires writing exactly one adapter module with no changes to rotation logic, bot code, or other adapters
+  4. The rotation queue is expressed as an ordered list of provider+location slots that the system reads at runtime
+**Plans**: TBD
+
+Plans:
+(Defined during plan-phase)
+
+### Phase 2: Bot Core
+**Goal**: A running Telegram bot that accepts messages only from registered users and enforces a clear admin/user role distinction
+**Depends on**: Phase 1
+**Requirements**: BOT-01, BOT-02, BOT-03
+**Success Criteria** (what must be TRUE):
+  1. A registered user can send a command and receive a response; an unregistered user receives no response or a rejection
+  2. Admin commands (e.g. view server status) are unavailable to regular users
+  3. Regular user commands are available to regular users and admin alike
+  4. The bot stays running and routes commands correctly after a restart
+**Plans**: TBD
+
+Plans:
+(Defined during plan-phase)
+
+### Phase 3: Server Provisioning
+**Goal**: The system can destroy the current VPS and provision a fresh one with Xray installed and verified — using the Hetzner adapter, with rotation queue position persisted across restarts
+**Depends on**: Phase 2
+**Requirements**: PRV-01, PRV-02, PRV-03, PRV-04, PRV-05, PRV-06
+**Success Criteria** (what must be TRUE):
+  1. The bot can destroy the current Hetzner VPS via the Hetzner API
+  2. The bot creates a new VPS at the next slot in the rotation queue (e.g. `hetzner:hel1` → `hetzner:fsn1`)
+  3. Xray is installed on the new VPS with the same UUID and Reality keypair from config — no new keys generated
+  4. Before declaring rotation complete, the bot verifies the VLESS connection on the new server is actually reachable
+  5. After a bot restart, the rotation queue resumes from the correct position (not reset to the beginning)
+**Plans**: TBD
+
+Plans:
+(Defined during plan-phase)
+
+### Phase 4: DNS + Config Distribution
+**Goal**: After a new server is ready, the Cloudflare DNS A record is updated to the new IP and a fresh vless:// link is sent to all registered users
+**Depends on**: Phase 3
+**Requirements**: DNS-01, DNS-02, CFG-01, CFG-02
+**Success Criteria** (what must be TRUE):
+  1. After provisioning completes, the Cloudflare DNS A record for the configured domain points to the new server IP
+  2. The domain A record TTL is 60 seconds (set once in Cloudflare, not changed per rotation)
+  3. All registered users receive a vless:// link immediately after the DNS update
+  4. The vless:// link contains the same UUID and Reality keypair as before — only the endpoint changes
+**Plans**: TBD
+
+Plans:
+(Defined during plan-phase)
+
+### Phase 5: User Outage Reporting
+**Goal**: Any registered user can trigger the rotation flow from Telegram, with confirmation prompt, real-time progress notification, and a completion broadcast to all users
+**Depends on**: Phase 4
+**Requirements**: RPT-01, RPT-02, RPT-03, RPT-04
+**Success Criteria** (what must be TRUE):
+  1. A registered user can send a specific command (e.g. `/rotate`) and the bot responds with a confirmation prompt before doing anything
+  2. After the user confirms, all users receive a "rotation in progress" message
+  3. When rotation completes, all registered users receive a completion notification (with new vless:// link)
+  4. If the user cancels the confirmation, no rotation occurs
+**Plans**: TBD
+
+Plans:
+(Defined during plan-phase)
+
+### Phase 6: Admin Controls
+**Goal**: Admin can inspect the current server, trigger manual rotation, manage the user allowlist, and receive automatic notifications on all rotation events and errors
+**Depends on**: Phase 5
+**Requirements**: ADM-01, ADM-02, ADM-03, ADM-04, ADM-05
+**Success Criteria** (what must be TRUE):
+  1. Admin can send a command and see the current server's IP, provider, location, and uptime
+  2. Admin can trigger rotation directly via a bot command without going through the user report flow
+  3. Admin can add a Telegram user ID to the allowlist and that user can immediately interact with the bot
+  4. Admin can remove a user from the allowlist and that user is immediately blocked
+  5. Admin receives a Telegram notification for every rotation event (start, complete, error) without any manual action
+**Plans**: TBD
+
+Plans:
+(Defined during plan-phase)
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Foundation | TBD | Not started | - |
+| 2. Bot Core | TBD | Not started | - |
+| 3. Server Provisioning | TBD | Not started | - |
+| 4. DNS + Config Distribution | TBD | Not started | - |
+| 5. User Outage Reporting | TBD | Not started | - |
+| 6. Admin Controls | TBD | Not started | - |
