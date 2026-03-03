@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-03-03T02:39:22.289Z"
+last_updated: "2026-03-03T02:56:38.386Z"
 progress:
-  total_phases: 6
+  total_phases: 3
   completed_phases: 2
-  total_plans: 4
-  completed_plans: 4
+  total_plans: 6
+  completed_plans: 5
 ---
 
 # Project State
@@ -23,18 +23,18 @@ See: .planning/PROJECT.md (updated 2026-03-02)
 ## Current Position
 
 Phase: 3 of 6 (Server Provisioning)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-03-03 — Phase 2 complete: bot core (src/bot.py, src/main.py) — allowlist filter, admin guard, command routing
+Plan: 1 of TBD in current phase
+Status: In Progress
+Last activity: 2026-03-03 — Phase 3 plan 01 complete: state persistence (src/state.py) + rotation engine (src/rotation.py)
 
-Progress: [██████░░░░] 33%
+Progress: [███████░░░] 42%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 4
+- Total plans completed: 5
 - Average duration: 2 min
-- Total execution time: 8 min
+- Total execution time: 10 min
 
 **By Phase:**
 
@@ -44,10 +44,12 @@ Progress: [██████░░░░] 33%
 | 02-bot-core | 1 | 2 min | 2 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (1 min), 01-02 (3 min), 01-03 (2 min), 02-01 (2 min)
+- Last 5 plans: 01-01 (1 min), 01-02 (3 min), 01-03 (2 min), 02-01 (2 min), 03-01 (2 min)
 - Trend: consistent 2 min average
 
 *Updated after each plan completion*
+
+| 03-server-provisioning | 1 | 2 min | 2 min |
 
 ## Accumulated Context
 
@@ -72,6 +74,9 @@ Recent decisions affecting current work:
 - [Phase 02-bot-core]: Closure factory pattern for handlers — pure, testable, no global state
 - [Phase 02-bot-core]: Admin guard layered after allowlist — non-allowlisted users never see any response
 - [Phase 02-bot-core]: run_bot() calls app.run_polling() — correct v21 blocking entrypoint
+- [Phase 03-server-provisioning]: rotate() does not call save_state() — kept pure and testable; caller saves state
+- [Phase 03-server-provisioning]: asyncio.to_thread wraps blocking I/O (Hetzner adapter, paramiko SSH) to avoid blocking event loop
+- [Phase 03-server-provisioning]: Xray VLESS+Reality config built inline from VpnConfig fields — no separate template file
 
 ### Pending Todos
 
@@ -84,5 +89,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Phase 2 complete — bot core verified (BOT-01, BOT-02, BOT-03). Ready to plan Phase 3: Server Provisioning.
+Stopped at: Phase 3 plan 01 complete — rotation state + engine (PRV-01 to PRV-06) implemented.
 Resume file: None

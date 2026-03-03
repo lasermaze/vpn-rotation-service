@@ -29,12 +29,12 @@
 
 ### Server Provisioning
 
-- [ ] **PRV-01**: Bot destroys current VPS via the current provider's adapter
-- [ ] **PRV-02**: Bot creates a new VPS at the next slot in the config-defined rotation queue
-- [ ] **PRV-03**: Bot provisions Xray on new VPS with the same UUID and Reality keypair from config
-- [ ] **PRV-04**: Bot verifies the VLESS connection is healthy before declaring rotation complete
-- [ ] **PRV-05**: System ships with a Hetzner adapter (primary provider)
-- [ ] **PRV-06**: Rotation queue position is persisted — survives bot restarts
+- [x] **PRV-01**: Bot destroys current VPS via the current provider's adapter
+- [x] **PRV-02**: Bot creates a new VPS at the next slot in the config-defined rotation queue
+- [x] **PRV-03**: Bot provisions Xray on new VPS with the same UUID and Reality keypair from config
+- [x] **PRV-04**: Bot verifies the VLESS connection is healthy before declaring rotation complete
+- [x] **PRV-05**: System ships with a Hetzner adapter (primary provider)
+- [x] **PRV-06**: Rotation queue position is persisted — survives bot restarts
 
 ### DNS Management
 
@@ -101,12 +101,12 @@ Updated during roadmap creation: 2026-03-02
 | BOT-01 | Phase 2 | Complete |
 | BOT-02 | Phase 2 | Complete |
 | BOT-03 | Phase 2 | Complete |
-| PRV-01 | Phase 3 | Pending |
-| PRV-02 | Phase 3 | Pending |
-| PRV-03 | Phase 3 | Pending |
-| PRV-04 | Phase 3 | Pending |
-| PRV-05 | Phase 3 | Pending |
-| PRV-06 | Phase 3 | Pending |
+| PRV-01 | Phase 3 | Complete |
+| PRV-02 | Phase 3 | Complete |
+| PRV-03 | Phase 3 | Complete |
+| PRV-04 | Phase 3 | Complete |
+| PRV-05 | Phase 3 | Complete |
+| PRV-06 | Phase 3 | Complete |
 | DNS-01 | Phase 4 | Pending |
 | DNS-02 | Phase 4 | Pending |
 | CFG-01 | Phase 4 | Pending |
