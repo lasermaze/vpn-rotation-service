@@ -35,7 +35,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 Plans:
 - [x] 01-01-PLAN.md — Project scaffold (pyproject.toml, src/ structure) + config.yaml with all sections
 - [x] 01-02-PLAN.md — Provider adapter interface (base.py), Hetzner adapter (hetzner.py), config loader (config.py)
-- [ ] 01-03-PLAN.md — Test suite: config loading, validation, adapter interface contract (CONF-05 and CONF-06 proven by tests)
+- [x] 01-03-PLAN.md — Test suite: config loading, validation, adapter interface contract (CONF-05 and CONF-06 proven by tests)
 
 ### Phase 2: Bot Core
 **Goal**: A running Telegram bot that accepts messages only from registered users and enforces a clear admin/user role distinction
@@ -116,7 +116,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | 2/3 | In progress | - |
+| 1. Foundation | 3/3 | Complete | 2026-03-03 |
 | 2. Bot Core | TBD | Not started | - |
 | 3. Server Provisioning | TBD | Not started | - |
 | 4. DNS + Config Distribution | TBD | Not started | - |

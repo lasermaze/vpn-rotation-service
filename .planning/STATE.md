@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-03-02)
 ## Current Position
 
 Phase: 1 of 6 (Foundation)
-Plan: 2 of TBD in current phase
+Plan: 3 of TBD in current phase
 Status: In progress
-Last activity: 2026-03-03 — Plan 02 complete: config loader, ProviderAdapter interface, HetznerAdapter
+Last activity: 2026-03-03 — Plan 03 complete: config test suite (test_config.py, test_providers.py) — 16 tests, all passing
 
-Progress: [██░░░░░░░░] 10%
+Progress: [███░░░░░░░] 15%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2
+- Total plans completed: 3
 - Average duration: 2 min
-- Total execution time: 4 min
+- Total execution time: 6 min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 2 | 4 min | 2 min |
+| 01-foundation | 3 | 6 min | 2 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (1 min), 01-02 (3 min)
-- Trend: —
+- Last 5 plans: 01-01 (1 min), 01-02 (3 min), 01-03 (2 min)
+- Trend: consistent 2 min average
 
 *Updated after each plan completion*
 
@@ -52,6 +52,9 @@ Recent decisions affecting current work:
 - [01-02] typing.List/Dict/Set used instead of built-in generics — Python 3.9 system compatibility for tests
 - [01-02] Placeholder validator rejects YOUR_* values at load_config() time — early failure vs late API error
 - [01-02] HetznerAdapter polls status every 5s up to 150s — balances latency vs reliability for server provisioning
+- [01-03] pytest fixtures (valid_config_dict + config_file) replace ad-hoc tempfile pattern — cleaner isolation, DRY
+- [01-03] test_new_location_no_code_change mutates fixture dict inline — proves CONF-05 structurally
+- [01-03] test_mock_adapter_satisfies_interface defines MockAdapter inline — self-contained CONF-06 proof
 
 ### Pending Todos
 
@@ -64,5 +67,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Completed 01-02-PLAN.md — config loader, ProviderAdapter interface, HetznerAdapter
+Stopped at: Completed 01-03-PLAN.md — config test suite (test_config.py, test_providers.py), 16 tests passing
 Resume file: None
