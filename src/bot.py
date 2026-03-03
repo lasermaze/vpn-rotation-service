@@ -16,6 +16,8 @@ from telegram.ext import (
 from src.config import Config
 from src.state import load_state, save_state
 from src.rotation import rotate
+from src.dns import update_dns
+from src.vless import build_vless_uri
 
 logger = logging.getLogger(__name__)
 
@@ -115,12 +117,24 @@ def make_rotate_handler(config: Config):
             try:
                 new_state = await rotate(config, current_state)
                 save_state(new_state, config.state_file)
-                await update.message.reply_text(
-                    f"Rotation complete.\n"
-                    f"  New IP: {new_state.current_ip}\n"
-                    f"  Location: {new_state.current_location}\n"
-                    f"  Provider: {new_state.current_provider}"
+
+                # DNS-01: Update Cloudflare A record to new server IP
+                await asyncio.to_thread(update_dns, config.cloudflare, new_state.current_ip)
+
+                # CFG-01, CFG-02: Build vless:// URI and broadcast to all registered users
+                vless_uri = build_vless_uri(config.vpn)
+                all_user_ids = list(config.telegram.allowed_user_ids) + [config.telegram.admin_user_id]
+                message = (
+                    f"Rotation complete. New server ready.\n\n"
+                    f"Your new VPN connection:\n"
+                    f"`{vless_uri}`"
                 )
+                for user_id in all_user_ids:
+                    try:
+                        await context.bot.send_message(chat_id=user_id, text=message, parse_mode="Markdown")
+                    except Exception as send_exc:
+                        logger.warning("Failed to send vless to user %s: %s", user_id, send_exc)
+
             except Exception as exc:
                 logger.exception("Rotation failed: %s", exc)
                 await update.message.reply_text(f"Rotation failed: {exc}")
