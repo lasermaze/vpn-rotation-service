@@ -1,0 +1,311 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+from datetime import datetime
+from typing import Optional
+
+import paramiko
+
+from src.config import Config
+from src.providers.base import ServerSpec
+from src.providers.hetzner import HetznerAdapter
+from src.state import RotationState
+
+logger = logging.getLogger(__name__)
+
+
+def _build_xray_config(vpn_config) -> dict:
+    """Build Xray VLESS+Reality config dict from VpnConfig fields."""
+    return {
+        "log": {
+            "loglevel": "info"
+        },
+        "inbounds": [
+            {
+                "port": vpn_config.port,
+                "protocol": "vless",
+                "settings": {
+                    "clients": [
+                        {
+                            "id": vpn_config.uuid,
+                            "flow": "xtls-rprx-vision"
+                        }
+                    ],
+                    "decryption": "none"
+                },
+                "streamSettings": {
+                    "network": "tcp",
+                    "security": "reality",
+                    "realitySettings": {
+                        "show": False,
+                        "dest": f"{vpn_config.reality_sni}:443",
+                        "xver": 0,
+                        "serverNames": [vpn_config.reality_sni],
+                        "privateKey": vpn_config.reality_private_key,
+                        "shortIds": [vpn_config.reality_short_id]
+                    }
+                },
+                "sniffing": {
+                    "enabled": True,
+                    "destOverride": ["http", "tls"]
+                }
+            }
+        ],
+        "outbounds": [
+            {
+                "protocol": "freedom",
+                "tag": "direct"
+            },
+            {
+                "protocol": "blackhole",
+                "tag": "block"
+            }
+        ],
+        "routing": {
+            "rules": [
+                {
+                    "ip": ["geoip:private"],
+                    "outboundTag": "block"
+                }
+            ]
+        }
+    }
+
+
+def _install_xray_sync(ip: str, config: Config) -> None:
+    """
+    SSH into the server and install + configure Xray.
+
+    Retries SSH connection up to 12 times with 10s sleep (newly provisioned
+    servers take 30-60s before SSH becomes available).
+
+    This is a blocking function; call via asyncio.to_thread from async code.
+    """
+    ssh = paramiko.SSHClient()
+    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+
+    # Retry SSH connection — new servers need time for SSH daemon to start
+    connected = False
+    for attempt in range(1, 13):
+        try:
+            logger.info("SSH connect attempt %d/12 to %s ...", attempt, ip)
+            ssh.connect(
+                hostname=ip,
+                username="root",
+                timeout=10,
+                auth_timeout=10,
+                banner_timeout=10,
+            )
+            connected = True
+            logger.info("SSH connected to %s on attempt %d", ip, attempt)
+            break
+        except Exception as exc:
+            logger.warning("SSH attempt %d failed: %s", attempt, exc)
+            if attempt < 12:
+                time.sleep(10)
+
+    if not connected:
+        raise RuntimeError(f"Could not SSH into {ip} after 12 attempts")
+
+    try:
+        # Step 1: Install prerequisites
+        logger.info("[%s] Installing curl and unzip ...", ip)
+        _ssh_exec(ssh, "apt-get update -qq && apt-get install -y -qq curl unzip")
+
+        # Step 2: Install Xray via official install script
+        logger.info("[%s] Installing Xray ...", ip)
+        _ssh_exec(
+            ssh,
+            'bash -c "$(curl -sL https://github.com/XTLS/Xray-install/raw/main/install-release.sh)" @ install'
+        )
+
+        # Step 3: Write Xray config via SFTP
+        logger.info("[%s] Writing Xray config ...", ip)
+        xray_config = _build_xray_config(config.vpn)
+        config_json = json.dumps(xray_config, indent=2)
+
+        sftp = ssh.open_sftp()
+        try:
+            # Ensure directory exists
+            try:
+                sftp.mkdir("/usr/local/etc/xray")
+            except IOError:
+                pass  # Directory already exists
+            with sftp.open("/usr/local/etc/xray/config.json", "w") as remote_file:
+                remote_file.write(config_json)
+        finally:
+            sftp.close()
+
+        # Step 4: Enable and restart Xray
+        logger.info("[%s] Enabling and restarting Xray service ...", ip)
+        _ssh_exec(ssh, "systemctl enable xray && systemctl restart xray")
+
+        logger.info("[%s] Xray installation complete.", ip)
+    finally:
+        ssh.close()
+
+
+def _ssh_exec(ssh: paramiko.SSHClient, command: str) -> str:
+    """Execute a command via SSH, raise RuntimeError on non-zero exit."""
+    _, stdout, stderr = ssh.exec_command(command, timeout=120)
+    exit_status = stdout.channel.recv_exit_status()
+    out = stdout.read().decode(errors="replace")
+    err = stderr.read().decode(errors="replace")
+    if exit_status != 0:
+        raise RuntimeError(
+            f"SSH command failed (exit {exit_status}): {command!r}\nstderr: {err}"
+        )
+    return out
+
+
+async def _verify_vless(ip: str, port: int) -> None:
+    """
+    Verify VLESS port is accepting connections.
+
+    Retries up to 6 times with 10s sleep (Xray may take a few seconds to start).
+    Raises RuntimeError if port is still unreachable after all retries.
+    """
+    for attempt in range(1, 7):
+        try:
+            logger.info(
+                "VLESS verify attempt %d/6: connecting to %s:%d ...", attempt, ip, port
+            )
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(ip, port), timeout=10
+            )
+            writer.close()
+            try:
+                await writer.wait_closed()
+            except Exception:
+                pass
+            logger.info("VLESS port %d reachable on %s", port, ip)
+            return
+        except Exception as exc:
+            logger.warning("VLESS verify attempt %d failed: %s", attempt, exc)
+            if attempt < 6:
+                await asyncio.sleep(10)
+
+    raise RuntimeError(
+        f"VLESS port {port} not reachable on {ip} after 60s"
+    )
+
+
+async def rotate(
+    config: Config, state: Optional[RotationState]
+) -> RotationState:
+    """
+    Full destroy-provision-install-verify rotation cycle.
+
+    Steps:
+      1. Determine next rotation queue slot (PRV-06)
+      2. Build the provider adapter for that slot
+      3. Destroy the current server (PRV-01)
+      4. Provision a new server at the next slot (PRV-02)
+      5. Install Xray via SSH using config VPN secrets (PRV-03)
+      6. Verify VLESS port is reachable (PRV-04)
+      7. Return new RotationState (caller saves it via save_state)
+
+    State is NOT saved inside rotate() — the caller saves it. This keeps
+    rotate() pure and testable.
+
+    Args:
+        config: Loaded and validated Config object.
+        state: Current rotation state, or None on first rotation.
+
+    Returns:
+        New RotationState reflecting the freshly provisioned server.
+
+    Raises:
+        ValueError: Unknown provider in rotation queue.
+        RuntimeError: SSH failure or VLESS port unreachable.
+        TimeoutError: Server provisioning or deletion timed out.
+    """
+    # Step 1 — Determine next slot
+    queue = config.rotation_queue
+    if state is None:
+        next_index = 0
+    else:
+        next_index = (state.queue_index + 1) % len(queue)
+
+    slot = queue[next_index]
+    provider_name, location_id = slot.split(":", 1)
+    logger.info(
+        "Rotation: next slot [%d] = %s (provider=%s, location=%s)",
+        next_index, slot, provider_name, location_id,
+    )
+
+    # Step 2 — Build adapter
+    provider_config = config.providers.get(provider_name)
+    if provider_config is None:
+        raise ValueError(
+            f"Unknown provider {provider_name!r} in rotation queue slot {slot!r}. "
+            f"Known providers: {list(config.providers)}"
+        )
+
+    if provider_name == "hetzner":
+        adapter = HetznerAdapter(api_key=provider_config.api_key)
+    else:
+        raise ValueError(
+            f"No adapter implemented for provider {provider_name!r}. "
+            "Currently only 'hetzner' is supported."
+        )
+
+    # Step 3 — Destroy current server (PRV-01)
+    if state is not None and state.current_server_id:
+        logger.info(
+            "Destroying current server %s on %s ...",
+            state.current_server_id, state.current_provider,
+        )
+        await asyncio.to_thread(adapter.destroy_server, state.current_server_id)
+        logger.info("Server %s destroyed.", state.current_server_id)
+
+    # Step 4 — Provision new server (PRV-02)
+    matching_locations = [
+        loc for loc in provider_config.locations if loc.id == location_id
+    ]
+    if not matching_locations:
+        raise ValueError(
+            f"Location {location_id!r} not found in provider {provider_name!r} config. "
+            f"Available: {[loc.id for loc in provider_config.locations]}"
+        )
+    location_config = matching_locations[0]
+
+    server_name = f"vpn-{location_id}-{datetime.utcnow().strftime('%Y%m%d%H%M')}"
+    spec = ServerSpec(
+        location_id=location_id,
+        server_type=location_config.server_type,
+        image=provider_config.image,
+        ssh_key_name=provider_config.ssh_key_name,
+        name=server_name,
+    )
+
+    logger.info("Provisioning new server: %s ...", server_name)
+    new_server = await asyncio.to_thread(adapter.create_server, spec)
+    logger.info(
+        "Server provisioned: id=%s ip=%s", new_server.server_id, new_server.public_ip
+    )
+
+    # Step 5 — Install Xray via SSH (PRV-03)
+    logger.info("Installing Xray on %s ...", new_server.public_ip)
+    await asyncio.to_thread(_install_xray_sync, new_server.public_ip, config)
+    logger.info("Xray installed on %s.", new_server.public_ip)
+
+    # Step 6 — Verify VLESS reachable (PRV-04)
+    logger.info(
+        "Verifying VLESS port %d on %s ...", config.vpn.port, new_server.public_ip
+    )
+    await _verify_vless(ip=new_server.public_ip, port=config.vpn.port)
+    logger.info("VLESS verified on %s:%d", new_server.public_ip, config.vpn.port)
+
+    # Step 7 — Build and return new RotationState
+    new_state = RotationState(
+        queue_index=next_index,
+        current_server_id=new_server.server_id,
+        current_provider=provider_name,
+        current_location=location_id,
+        current_ip=new_server.public_ip,
+    )
+    return new_state
