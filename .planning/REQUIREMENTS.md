@@ -7,9 +7,9 @@
 
 ### Bot
 
-- [ ] **BOT-01**: Bot receives and routes commands from registered users and admin
-- [ ] **BOT-02**: Bot enforces allowlist — only registered Telegram user IDs can interact
-- [ ] **BOT-03**: Bot distinguishes admin from regular users (separate command sets)
+- [x] **BOT-01**: Bot receives and routes commands from registered users and admin
+- [x] **BOT-02**: Bot enforces allowlist — only registered Telegram user IDs can interact
+- [x] **BOT-03**: Bot distinguishes admin from regular users (separate command sets)
 
 ### Configuration
 
@@ -98,9 +98,9 @@ Updated during roadmap creation: 2026-03-02
 | CONF-04 | Phase 1 | Complete (01-01) |
 | CONF-05 | Phase 1 | Complete (01-02) |
 | CONF-06 | Phase 1 | Complete (01-02) |
-| BOT-01 | Phase 2 | Pending |
-| BOT-02 | Phase 2 | Pending |
-| BOT-03 | Phase 2 | Pending |
+| BOT-01 | Phase 2 | Complete |
+| BOT-02 | Phase 2 | Complete |
+| BOT-03 | Phase 2 | Complete |
 | PRV-01 | Phase 3 | Pending |
 | PRV-02 | Phase 3 | Pending |
 | PRV-03 | Phase 3 | Pending |

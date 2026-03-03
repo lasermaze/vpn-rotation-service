@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-03-03T02:24:02.007Z"
+last_updated: "2026-03-03T02:35:34.328Z"
 progress:
-  total_phases: 1
-  completed_phases: 1
-  total_plans: 3
-  completed_plans: 3
+  total_phases: 2
+  completed_phases: 2
+  total_plans: 4
+  completed_plans: 4
 ---
 
 # Project State
@@ -18,32 +18,33 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 1 — Foundation
+**Current focus:** Phase 2 — Bot Core
 
 ## Current Position
 
-Phase: 1 of 6 (Foundation)
-Plan: 3 of TBD in current phase
+Phase: 2 of 6 (Bot Core)
+Plan: 1 of TBD in current phase
 Status: In progress
-Last activity: 2026-03-03 — Plan 03 complete: config test suite (test_config.py, test_providers.py) — 16 tests, all passing
+Last activity: 2026-03-03 — Plan 02-01 complete: bot core (src/bot.py, src/main.py) — allowlist filter, admin guard, command routing
 
-Progress: [███░░░░░░░] 15%
+Progress: [████░░░░░░] 20%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 3
+- Total plans completed: 4
 - Average duration: 2 min
-- Total execution time: 6 min
+- Total execution time: 8 min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-foundation | 3 | 6 min | 2 min |
+| 02-bot-core | 1 | 2 min | 2 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (1 min), 01-02 (3 min), 01-03 (2 min)
+- Last 5 plans: 01-01 (1 min), 01-02 (3 min), 01-03 (2 min), 02-01 (2 min)
 - Trend: consistent 2 min average
 
 *Updated after each plan completion*
@@ -68,6 +69,9 @@ Recent decisions affecting current work:
 - [01-03] pytest fixtures (valid_config_dict + config_file) replace ad-hoc tempfile pattern — cleaner isolation, DRY
 - [01-03] test_new_location_no_code_change mutates fixture dict inline — proves CONF-05 structurally
 - [01-03] test_mock_adapter_satisfies_interface defines MockAdapter inline — self-contained CONF-06 proof
+- [Phase 02-bot-core]: Closure factory pattern for handlers — pure, testable, no global state
+- [Phase 02-bot-core]: Admin guard layered after allowlist — non-allowlisted users never see any response
+- [Phase 02-bot-core]: run_bot() calls app.run_polling() — correct v21 blocking entrypoint
 
 ### Pending Todos
 
@@ -80,5 +84,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Completed 01-03-PLAN.md — config test suite (test_config.py, test_providers.py), 16 tests passing
+Stopped at: Completed 02-01-PLAN.md — bot core (src/bot.py, src/main.py) — allowlist filter, admin guard, command routing
 Resume file: None
