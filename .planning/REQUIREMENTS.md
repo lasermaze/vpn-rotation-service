@@ -43,7 +43,7 @@
 
 ### Config Distribution
 
-- [ ] **CFG-01**: After DNS update, bot sends fresh `vless://` link to all registered users
+- [x] **CFG-01**: After DNS update, bot sends fresh `vless://` link to all registered users
 - [x] **CFG-02**: `vless://` link preserves same UUID and Reality keypair — only endpoint IP/domain changes
 
 ### Admin Controls
@@ -109,7 +109,7 @@ Updated during roadmap creation: 2026-03-02
 | PRV-06 | Phase 3 | Complete |
 | DNS-01 | Phase 4 | Complete |
 | DNS-02 | Phase 4 | Complete |
-| CFG-01 | Phase 4 | Pending |
+| CFG-01 | Phase 4 | Complete |
 | CFG-02 | Phase 4 | Complete |
 | RPT-01 | Phase 5 | Pending |
 | RPT-02 | Phase 5 | Pending |

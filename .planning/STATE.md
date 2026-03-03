@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-03-03T03:17:34.303Z"
+last_updated: "2026-03-03T03:20:54.874Z"
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 8
-  completed_plans: 7
+  completed_plans: 8
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 4 — DNS Update (next up)
+**Current focus:** Phase 4 COMPLETE — DNS Update + Config Distribution done
 
 ## Current Position
 
-Phase: 4 of 6 (DNS + Config Distribution)
-Plan: 1 of 2 in current phase — Plan 1 COMPLETE
-Status: In Progress
-Last activity: 2026-03-03 — Phase 4 plan 01 complete: dns.py (Cloudflare DNS updater) + vless.py (vless:// URI builder)
+Phase: 4 of 4 (DNS + Config Distribution) — COMPLETE
+Plan: 2 of 2 in phase — Plan 2 COMPLETE
+Status: Phase 4 Complete
+Last activity: 2026-03-03 — Phase 4 plan 02 complete: unit tests (test_dns.py, test_vless.py) + bot.py DNS update + vless broadcast (CFG-01 satisfied)
 
-Progress: [██████████] 65%
+Progress: [██████████] 85%
 
 ## Performance Metrics
 
@@ -52,6 +52,7 @@ Progress: [██████████] 65%
 | 03-server-provisioning | 1 | 2 min | 2 min |
 | Phase 03-server-provisioning P02 | 2 | 2 tasks | 2 files |
 | Phase 04-dns-config-distribution P01 | 1 | 2 tasks | 3 files |
+| Phase 04-dns-config-distribution P02 | 2 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -84,6 +85,9 @@ Recent decisions affecting current work:
 - [Phase 04-dns-config-distribution]: VpnConfig.reality_public_key added as optional field — public key found in client-configs, distinct from stored private key
 - [Phase 04-dns-config-distribution]: build_vless_uri uses vpn_config.domain as host — domain resolves to new server after DNS update
 - [Phase 04-dns-config-distribution]: update_dns is blocking; callers use asyncio.to_thread — consistent with HetznerAdapter pattern
+- [Phase 04-dns-config-distribution]: broadcast to all_user_ids = allowed_user_ids + [admin_user_id] — admin always notified even if also in allowed list
+- [Phase 04-dns-config-distribution]: no separate admin-only completion reply — vless:// broadcast to all users replaces it
+- [Phase 04-dns-config-distribution]: parse_mode=Markdown for vless:// broadcast so URI renders in monospace code block
 
 ### Pending Todos
 
@@ -96,5 +100,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Phase 4 plan 01 complete — dns.py and vless.py utility modules (DNS-01, DNS-02, CFG-02 satisfied).
+Stopped at: Phase 4 plan 02 complete — unit tests (test_dns.py, test_vless.py) + bot.py wired with DNS update and vless:// broadcast (CFG-01 satisfied). Phase 4 fully complete.
 Resume file: None
