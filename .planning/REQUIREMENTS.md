@@ -38,13 +38,13 @@
 
 ### DNS Management
 
-- [ ] **DNS-01**: After new server is ready, bot updates Cloudflare DNS A record to new server IP
-- [ ] **DNS-02**: Domain A record TTL is set to 60s (configured once, not per rotation)
+- [x] **DNS-01**: After new server is ready, bot updates Cloudflare DNS A record to new server IP
+- [x] **DNS-02**: Domain A record TTL is set to 60s (configured once, not per rotation)
 
 ### Config Distribution
 
 - [ ] **CFG-01**: After DNS update, bot sends fresh `vless://` link to all registered users
-- [ ] **CFG-02**: `vless://` link preserves same UUID and Reality keypair — only endpoint IP/domain changes
+- [x] **CFG-02**: `vless://` link preserves same UUID and Reality keypair — only endpoint IP/domain changes
 
 ### Admin Controls
 
@@ -107,10 +107,10 @@ Updated during roadmap creation: 2026-03-02
 | PRV-04 | Phase 3 | Complete |
 | PRV-05 | Phase 3 | Complete |
 | PRV-06 | Phase 3 | Complete |
-| DNS-01 | Phase 4 | Pending |
-| DNS-02 | Phase 4 | Pending |
+| DNS-01 | Phase 4 | Complete |
+| DNS-02 | Phase 4 | Complete |
 | CFG-01 | Phase 4 | Pending |
-| CFG-02 | Phase 4 | Pending |
+| CFG-02 | Phase 4 | Complete |
 | RPT-01 | Phase 5 | Pending |
 | RPT-02 | Phase 5 | Pending |
 | RPT-03 | Phase 5 | Pending |

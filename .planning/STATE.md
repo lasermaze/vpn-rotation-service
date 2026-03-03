@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-03-03T03:03:41.946Z"
+last_updated: "2026-03-03T03:17:34.303Z"
 progress:
-  total_phases: 3
+  total_phases: 4
   completed_phases: 3
-  total_plans: 6
-  completed_plans: 6
+  total_plans: 8
+  completed_plans: 7
 ---
 
 # Project State
@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-02)
 
 ## Current Position
 
-Phase: 3 of 6 (Server Provisioning)
-Plan: 2 of 2 in current phase — Phase 3 COMPLETE
-Status: Complete
-Last activity: 2026-03-03 — Phase 3 plan 02 complete: unit tests (tests/test_rotation.py) + bot /status and /rotate handlers wired
+Phase: 4 of 6 (DNS + Config Distribution)
+Plan: 1 of 2 in current phase — Plan 1 COMPLETE
+Status: In Progress
+Last activity: 2026-03-03 — Phase 4 plan 01 complete: dns.py (Cloudflare DNS updater) + vless.py (vless:// URI builder)
 
-Progress: [█████████░] 58%
+Progress: [██████████] 65%
 
 ## Performance Metrics
 
@@ -51,6 +51,7 @@ Progress: [█████████░] 58%
 
 | 03-server-provisioning | 1 | 2 min | 2 min |
 | Phase 03-server-provisioning P02 | 2 | 2 tasks | 2 files |
+| Phase 04-dns-config-distribution P01 | 1 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -80,6 +81,9 @@ Recent decisions affecting current work:
 - [Phase 03-server-provisioning]: Xray VLESS+Reality config built inline from VpnConfig fields — no separate template file
 - [Phase 03-server-provisioning]: asyncio.create_task used for background rotation so handler returns immediately during 2-5min provisioning
 - [Phase 03-server-provisioning]: save_state() called only on successful rotation — failed rotation leaves previous state.json intact
+- [Phase 04-dns-config-distribution]: VpnConfig.reality_public_key added as optional field — public key found in client-configs, distinct from stored private key
+- [Phase 04-dns-config-distribution]: build_vless_uri uses vpn_config.domain as host — domain resolves to new server after DNS update
+- [Phase 04-dns-config-distribution]: update_dns is blocking; callers use asyncio.to_thread — consistent with HetznerAdapter pattern
 
 ### Pending Todos
 
@@ -92,5 +96,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Phase 3 plan 02 complete — unit tests + /status and /rotate bot handlers (PRV-01, PRV-02, PRV-05, PRV-06 satisfied).
+Stopped at: Phase 4 plan 01 complete — dns.py and vless.py utility modules (DNS-01, DNS-02, CFG-02 satisfied).
 Resume file: None
