@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import TYPE_CHECKING
 
@@ -13,6 +14,8 @@ from telegram.ext import (
 )
 
 from src.config import Config
+from src.state import load_state, save_state
+from src.rotation import rotate
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +55,8 @@ def make_help_handler(config: Config):
         if is_admin(user_id, config):
             admin_section = (
                 "\n\nAdmin commands:\n"
-                "/status — Show server status"
+                "/status — Show server status\n"
+                "/rotate — Rotate to a new server"
             )
             await update.message.reply_text(user_section + admin_section)
         else:
@@ -61,7 +65,7 @@ def make_help_handler(config: Config):
 
 
 def make_status_handler(config: Config):
-    """Factory: returns a /status handler (admin only) that captures config."""
+    """Factory: returns a /status handler (admin only) showing real server state."""
     async def handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         user_id = update.effective_user.id
         if not is_allowed(user_id, config):
@@ -69,7 +73,60 @@ def make_status_handler(config: Config):
         if not is_admin(user_id, config):
             await update.message.reply_text("This command is for admin only.")
             return
-        await update.message.reply_text("Server status: [not yet implemented]")
+        state = load_state(config.state_file)
+        if state is None:
+            await update.message.reply_text(
+                "No server state on record. Use /rotate to provision the first server."
+            )
+        else:
+            await update.message.reply_text(
+                f"Current server:\n"
+                f"  IP: {state.current_ip}\n"
+                f"  Provider: {state.current_provider}\n"
+                f"  Location: {state.current_location}\n"
+                f"  Server ID: {state.current_server_id}\n"
+                f"  Queue slot: {state.queue_index} "
+                f"({config.rotation_queue[state.queue_index]})"
+            )
+    return handler
+
+
+def make_rotate_handler(config: Config):
+    """
+    Factory: returns a /rotate handler (admin only) that triggers server rotation.
+
+    Responds immediately ("Rotation started..."), runs rotate() as a background task,
+    then sends a completion message with the new IP when done.
+    """
+    async def handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        user_id = update.effective_user.id
+        if not is_allowed(user_id, config):
+            return
+        if not is_admin(user_id, config):
+            await update.message.reply_text("This command is for admin only.")
+            return
+
+        current_state = load_state(config.state_file)
+        await update.message.reply_text(
+            "Rotation started. This takes 2-5 minutes. I'll message you when done."
+        )
+
+        async def _do_rotate():
+            try:
+                new_state = await rotate(config, current_state)
+                save_state(new_state, config.state_file)
+                await update.message.reply_text(
+                    f"Rotation complete.\n"
+                    f"  New IP: {new_state.current_ip}\n"
+                    f"  Location: {new_state.current_location}\n"
+                    f"  Provider: {new_state.current_provider}"
+                )
+            except Exception as exc:
+                logger.exception("Rotation failed: %s", exc)
+                await update.message.reply_text(f"Rotation failed: {exc}")
+
+        asyncio.create_task(_do_rotate())
+
     return handler
 
 
@@ -89,6 +146,7 @@ def run_bot(config: Config) -> None:
     app.add_handler(CommandHandler("start", make_start_handler(config)))
     app.add_handler(CommandHandler("help", make_help_handler(config)))
     app.add_handler(CommandHandler("status", make_status_handler(config)))
+    app.add_handler(CommandHandler("rotate", make_rotate_handler(config)))
     app.add_handler(
         MessageHandler(filters.TEXT & ~filters.COMMAND, make_message_handler(config))
     )
