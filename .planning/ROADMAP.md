@@ -61,10 +61,11 @@ Plans:
   3. Xray is installed on the new VPS with the same UUID and Reality keypair from config — no new keys generated
   4. Before declaring rotation complete, the bot verifies the VLESS connection on the new server is actually reachable
   5. After a bot restart, the rotation queue resumes from the correct position (not reset to the beginning)
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-(Defined during plan-phase)
+- [ ] 03-01-PLAN.md — State persistence (src/state.py) + rotation engine coroutine (src/rotation.py)
+- [ ] 03-02-PLAN.md — Unit tests (tests/test_rotation.py) + bot /status and /rotate command integration (src/bot.py)
 
 ### Phase 4: DNS + Config Distribution
 **Goal**: After a new server is ready, the Cloudflare DNS A record is updated to the new IP and a fresh vless:// link is sent to all registered users
@@ -118,7 +119,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Foundation | 3/3 | Complete | 2026-03-03 |
 | 2. Bot Core | 1/1 | Complete | 2026-03-03 |
-| 3. Server Provisioning | TBD | Not started | - |
+| 3. Server Provisioning | 0/2 | Not started | - |
 | 4. DNS + Config Distribution | TBD | Not started | - |
 | 5. User Outage Reporting | TBD | Not started | - |
 | 6. Admin Controls | TBD | Not started | - |
