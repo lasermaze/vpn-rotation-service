@@ -30,10 +30,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. The config file holds all VPN secrets (UUID, Reality keypair, domain) and Cloudflare credentials in one place
   3. Adding a new cloud provider requires writing exactly one adapter module with no changes to rotation logic, bot code, or other adapters
   4. The rotation queue is expressed as an ordered list of provider+location slots that the system reads at runtime
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-(Defined during plan-phase)
+- [ ] 01-01-PLAN.md — Project scaffold (pyproject.toml, src/ structure) + config.yaml with all sections
+- [ ] 01-02-PLAN.md — Provider adapter interface (base.py), Hetzner adapter (hetzner.py), config loader (config.py)
+- [ ] 01-03-PLAN.md — Test suite: config loading, validation, adapter interface contract (CONF-05 and CONF-06 proven by tests)
 
 ### Phase 2: Bot Core
 **Goal**: A running Telegram bot that accepts messages only from registered users and enforces a clear admin/user role distinction
@@ -114,7 +116,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | TBD | Not started | - |
+| 1. Foundation | 0/3 | Not started | - |
 | 2. Bot Core | TBD | Not started | - |
 | 3. Server Provisioning | TBD | Not started | - |
 | 4. DNS + Config Distribution | TBD | Not started | - |
