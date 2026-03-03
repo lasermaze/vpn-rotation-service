@@ -119,7 +119,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Foundation | 3/3 | Complete | 2026-03-03 |
 | 2. Bot Core | 1/1 | Complete | 2026-03-03 |
-| 3. Server Provisioning | 2/2 | Complete   | 2026-03-03 |
+| 3. Server Provisioning | 2/2 | Complete    | 2026-03-03 |
 | 4. DNS + Config Distribution | TBD | Not started | - |
 | 5. User Outage Reporting | TBD | Not started | - |
 | 6. Admin Controls | TBD | Not started | - |
