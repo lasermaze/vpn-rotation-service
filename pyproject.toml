@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "vpn-rotation"
+version = "0.1.0"
+description = "Telegram-bot-controlled VPN auto-rotation service"
+requires-python = ">=3.11"
+dependencies = [
+    "python-telegram-bot>=21.0",
+    "pyyaml>=6.0",
+    "hcloud>=2.0",          # Hetzner Cloud API client
+    "cloudflare>=3.0",      # Cloudflare API client
+    "paramiko>=3.0",        # SSH for Xray provisioning
+    "pydantic>=2.0",        # Config validation
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
