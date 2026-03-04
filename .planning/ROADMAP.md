@@ -112,10 +112,31 @@ Plans:
 Plans:
 (Defined during plan-phase)
 
+### Phase 7: Interactive installation script with guided setup
+
+**Goal**: A single `install.py` script takes a user from zero to a fully operational VPN rotation service — checking prerequisites, configuring providers (with SSH key auto-registration), generating VPN secrets, writing config.yaml, deploying the control server, and provisioning the first VPN instance
+**Requirements**: INST-01, INST-02, INST-03, INST-04, INST-05, INST-06, INST-07
+**Depends on:** Phase 6
+**Plans:** 3 plans
+
+Requirements:
+- **INST-01**: Script checks Python 3.11+, SSH key, and pip deps — offering to fix each
+- **INST-02**: User configures one or more providers; SSH public key is registered with each provider API automatically
+- **INST-03**: Script generates a fresh Reality keypair (or derives public key from pasted private key) — never asks user to compute keys manually
+- **INST-04**: Script collects Cloudflare and Telegram credentials
+- **INST-05**: Script builds config.yaml in memory, validates it, shows a summary, and writes atomically only after user confirms
+- **INST-06**: Script provisions a control server at the first provider/location, deploys the bot via SSH/SFTP, and starts the vpn-rotation systemd service
+- **INST-07**: Script triggers the first VPN rotation inline (calls rotate() directly), updates DNS, and prints the VLESS connection string
+
+Plans:
+- [ ] 07-01-PLAN.md — install.py stages 1-6: prerequisites, providers, VPN secrets, Cloudflare, Telegram, review+write config.yaml
+- [ ] 07-02-PLAN.md — install.py stages 7-8: control server deployment (paramiko SSH/SFTP + systemd) and first VPN rotation
+- [ ] 07-03-PLAN.md — Unit tests for install.py pure functions (keypair gen/derivation, rotation queue builder)
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -125,3 +146,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 4. DNS + Config Distribution | 2/2 | Complete   | 2026-03-03 |
 | 5. User Outage Reporting | 2/2 | Complete   | 2026-03-04 |
 | 6. Admin Controls | TBD | Not started | - |
+| 7. Interactive Installation Script | 0/3 | Not started | - |
