@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Bot Core** - Telegram bot with allowlist enforcement and admin/user roles
 - [x] **Phase 3: Server Provisioning** - Full destroy → provision → Xray install → verify lifecycle (completed 2026-03-03)
 - [x] **Phase 4: DNS + Config Distribution** - DNS update and vless:// link delivery after rotation (completed 2026-03-03)
-- [ ] **Phase 5: User Outage Reporting** - User-triggered rotation flow with confirmation and notifications
+- [x] **Phase 5: User Outage Reporting** - User-triggered rotation flow with confirmation and notifications (completed 2026-03-04)
 - [ ] **Phase 6: Admin Controls** - Server status, manual rotation, user management, admin notifications
 
 ## Phase Details
@@ -123,5 +123,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 2. Bot Core | 1/1 | Complete | 2026-03-03 |
 | 3. Server Provisioning | 2/2 | Complete    | 2026-03-03 |
 | 4. DNS + Config Distribution | 2/2 | Complete   | 2026-03-03 |
-| 5. User Outage Reporting | 0/2 | Not started | - |
+| 5. User Outage Reporting | 2/2 | Complete   | 2026-03-04 |
 | 6. Admin Controls | TBD | Not started | - |
