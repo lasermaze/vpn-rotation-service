@@ -16,8 +16,9 @@ Stage 7-8 (Plan 02):
 
 from __future__ import annotations
 
-import asyncio  # noqa: F401 — available for Plan 02 extension
+import asyncio
 import base64
+import datetime
 import hashlib
 import os
 import pathlib
@@ -26,10 +27,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time  # noqa: F401 — available for Plan 02 extension
+import time
 import uuid
 from itertools import zip_longest
 
+import paramiko
 import yaml
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 from hcloud import Client as HcloudClient
@@ -547,6 +549,226 @@ def stage_review_and_write(config_data: dict) -> None:
             sys.exit(0)
 
     write_config_yaml(config_data)
+
+
+# ---------------------------------------------------------------------------
+# Stage 7 — Deploy Control Server
+# ---------------------------------------------------------------------------
+
+_SYSTEMD_UNIT = """\
+[Unit]
+Description=VPN Rotation Bot
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/vpn-rotation
+ExecStart=/opt/vpn-rotation/venv/bin/python /opt/vpn-rotation/src/main.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+"""
+
+_CONTROL_SERVER_TYPES = {
+    "hetzner": "cx22",
+    "vultr": "vc2-1c-1gb",
+}
+
+
+def _control_server_type(provider_name: str) -> str:
+    """Return the default control server type for a given provider."""
+    return _CONTROL_SERVER_TYPES.get(provider_name, "cx22")
+
+
+def _provision_hetzner(provider_cfg: dict, ssh_key_name: str) -> str:
+    """Provision a control server on Hetzner. Returns the public IP."""
+    from hcloud.images import Image
+    from hcloud.locations import Location
+    from hcloud.server_types import ServerType
+    from hcloud.ssh_keys import SSHKey
+
+    client = HcloudClient(token=provider_cfg["api_key"])
+    location = provider_cfg["locations"][0]
+    server_type = _control_server_type("hetzner")
+    name = f"vpn-control-{datetime.datetime.utcnow().strftime('%Y%m%d%H%M')}"
+    resp = client.servers.create(
+        name=name,
+        server_type=ServerType(name=server_type),
+        image=Image(name=provider_cfg["image"]),
+        location=Location(name=location["id"]),
+        ssh_keys=[SSHKey(name=ssh_key_name)],
+    )
+    server = resp.server
+    print(f"  Control server created (id={server.id}), waiting for 'running' status...")
+    for _ in range(30):
+        server = client.servers.get_by_id(server.id)
+        if server.status == "running":
+            break
+        time.sleep(5)
+    else:
+        raise TimeoutError("Control server did not reach 'running' in 150s")
+    return server.public_net.ipv4.ip
+
+
+def _provision_vultr(provider_cfg: dict, ssh_key_name: str) -> str:
+    """Provision a control server on Vultr. Returns the public IP."""
+    client = vultr_lib.Vultr(provider_cfg["api_key"])
+    location = provider_cfg["locations"][0]
+    server_type = _control_server_type("vultr")
+    name = f"vpn-control-{datetime.datetime.utcnow().strftime('%Y%m%d%H%M')}"
+    inst = client.create_instance(
+        region=location["id"],
+        plan=server_type,
+        os_id=int(provider_cfg["image"]),
+        sshkey_id=[ssh_key_name],
+        label=name,
+        hostname=name,
+    )
+    instance_id = inst["id"]
+    print(f"  Control server created (id={instance_id}), waiting for 'active' status...")
+    for _ in range(36):
+        inst = client.get_instance(instance_id)
+        if inst["status"] == "active" and inst["power_status"] == "running":
+            break
+        time.sleep(10)
+    else:
+        raise TimeoutError("Control server did not start in 360s")
+    return inst["main_ip"]
+
+
+_PROVISION_FNS = {
+    "hetzner": _provision_hetzner,
+    "vultr": _provision_vultr,
+}
+
+
+def _provision_control_server(provider_name: str, provider_cfg: dict, ssh_key_name: str) -> str:
+    """Provision a control server at the first location of the given provider. Returns the public IP."""
+    fn = _PROVISION_FNS.get(provider_name)
+    if fn is None:
+        raise RuntimeError(f"Cannot auto-provision control server for provider {provider_name!r}")
+    return fn(provider_cfg, ssh_key_name)
+
+
+def _sftp_put_dir(sftp, local_dir: pathlib.Path, remote_dir: str) -> None:
+    """Recursively copy a local directory to a remote path via SFTP."""
+    try:
+        sftp.mkdir(remote_dir)
+    except IOError:
+        pass  # Already exists
+    for item in sorted(local_dir.iterdir()):
+        remote_path = remote_dir + "/" + item.name
+        if item.is_dir():
+            _sftp_put_dir(sftp, item, remote_path)
+        else:
+            sftp.put(str(item), remote_path)
+
+
+def _ssh_exec(ssh: paramiko.SSHClient, command: str) -> str:
+    """Execute SSH command, raise RuntimeError on non-zero exit."""
+    _, stdout, stderr = ssh.exec_command(command, timeout=120)
+    exit_status = stdout.channel.recv_exit_status()
+    out = stdout.read().decode(errors="replace")
+    err = stderr.read().decode(errors="replace")
+    if exit_status != 0:
+        raise RuntimeError(
+            f"SSH command failed (exit {exit_status}): {command!r}\nstderr: {err}"
+        )
+    return out
+
+
+def _deploy_via_ssh(ip: str, project_root: pathlib.Path) -> None:
+    """Deploy project files to control server via SSH/SFTP and start the systemd service."""
+    ssh = paramiko.SSHClient()
+    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+
+    print(f"  Waiting for SSH on {ip} (up to 120s)...")
+    connected = False
+    for attempt in range(1, 13):
+        try:
+            ssh.connect(hostname=ip, username="root", timeout=10,
+                        auth_timeout=10, banner_timeout=10)
+            connected = True
+            break
+        except Exception as exc:
+            print(f"  SSH attempt {attempt}/12 failed: {exc}")
+            if attempt < 12:
+                time.sleep(10)
+
+    if not connected:
+        raise RuntimeError(f"Cannot SSH to control server at {ip} after 12 attempts")
+
+    try:
+        print("  Installing Python and venv...")
+        _ssh_exec(ssh, "apt-get update -qq && apt-get install -y -qq python3 python3-pip python3-venv")
+        _ssh_exec(ssh, "mkdir -p /opt/vpn-rotation")
+
+        # SFTP: copy whitelisted files only (NOT .git or whole project)
+        print("  Uploading project files via SFTP...")
+        sftp = ssh.open_sftp()
+        _sftp_put_dir(sftp, project_root / "src", "/opt/vpn-rotation/src")
+        sftp.put(str(project_root / "config.yaml"), "/opt/vpn-rotation/config.yaml")
+        sftp.put(str(project_root / "pyproject.toml"), "/opt/vpn-rotation/pyproject.toml")
+        sftp.close()
+
+        # Create venv and install project
+        print("  Creating venv and installing dependencies...")
+        _ssh_exec(ssh, "python3 -m venv /opt/vpn-rotation/venv")
+        _ssh_exec(ssh, "/opt/vpn-rotation/venv/bin/pip install -q -e /opt/vpn-rotation")
+
+        # Write systemd unit via SFTP
+        print("  Writing systemd service unit...")
+        sftp = ssh.open_sftp()
+        with sftp.open("/etc/systemd/system/vpn-rotation.service", "w") as f:
+            f.write(_SYSTEMD_UNIT)
+        sftp.close()
+
+        # Enable and start service
+        print("  Enabling and starting vpn-rotation service...")
+        _ssh_exec(ssh, "systemctl daemon-reload && systemctl enable vpn-rotation && systemctl start vpn-rotation")
+        print(f"  Control server deployed at {ip}. Service running.")
+    finally:
+        ssh.close()
+
+
+def stage_deploy_control_server(config_data: dict) -> str:
+    """Provision control server at first provider/location. Returns control server IP."""
+    section("Deploy Control Server")
+
+    providers = config_data["providers"]
+    first_provider_name = next(iter(providers))
+    first_provider_cfg = providers[first_provider_name]
+    ssh_key_name = first_provider_cfg["ssh_key_name"]
+
+    print(f"  Provisioning control server at {first_provider_name}:{first_provider_cfg['locations'][0]['id']}")
+    print(f"  Server type: {_control_server_type(first_provider_name)}")
+    print(f"  This will incur cloud costs. The control server runs the Telegram bot continuously.")
+    if not confirm("Provision control server now?"):
+        print("  Skipping control server deployment.")
+        return ""
+
+    try:
+        ip = _provision_control_server(first_provider_name, first_provider_cfg, ssh_key_name)
+        print(f"  Control server provisioned: {ip}")
+    except Exception as exc:
+        print(f"  ERROR provisioning control server: {exc}")
+        if not confirm("Continue anyway (skip control server)?"):
+            sys.exit(1)
+        return ""
+
+    project_root = pathlib.Path(__file__).parent
+    try:
+        _deploy_via_ssh(ip, project_root)
+    except Exception as exc:
+        print(f"  ERROR deploying to control server: {exc}")
+        print("  You can retry manually: see DEPLOY.md for instructions.")
+        if not confirm("Continue to first VPN rotation anyway?"):
+            sys.exit(1)
+
+    return ip
 
 
 # ---------------------------------------------------------------------------
