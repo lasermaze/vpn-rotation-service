@@ -3,3 +3,18 @@ __pycache__/
 .venv/
 *.egg-info/
 .env
+.DS_Store
+
+# Runtime state — contains live server IDs and IPs
+state.json
+
+# Generated client/server configs — contain personal VPN credentials
+client-configs/
+server-configs/
+
+# Dev tooling and planning docs
+.claude/
+.planning/
+
+# Stray files
+=*

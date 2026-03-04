@@ -4,13 +4,19 @@ Covers CONF-06: a new provider requires only one new adapter file — no other c
 """
 import inspect
 import pytest
-from src.providers.base import ProviderAdapter, ServerSpec, CreatedServer
+from src.providers.base import ProviderAdapter, ServerSpec, CreatedServer, LocationInfo
 from src.providers.hetzner import HetznerAdapter
+from src.providers.vultr import VultrAdapter
 
 
 def test_hetzner_is_provider_adapter():
     """HetznerAdapter must subclass ProviderAdapter (CONF-06 contract)."""
     assert issubclass(HetznerAdapter, ProviderAdapter)
+
+
+def test_vultr_is_provider_adapter():
+    """VultrAdapter must subclass ProviderAdapter (CONF-06 contract)."""
+    assert issubclass(VultrAdapter, ProviderAdapter)
 
 
 def test_provider_adapter_is_abstract():
@@ -35,6 +41,12 @@ def test_mock_adapter_satisfies_interface():
 
         def get_server_ip(self, server_id: str) -> Optional[str]:
             return "10.0.0.1"
+
+        def list_locations(self) -> list[LocationInfo]:
+            return [LocationInfo(id="mock-loc", name="Mock City", server_type="mock-type")]
+
+        def register_ssh_key(self, key_name: str, pub_key_text: str) -> str:
+            return key_name
 
     adapter = MockAdapter()
     assert isinstance(adapter, ProviderAdapter)

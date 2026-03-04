@@ -92,12 +92,13 @@ async def test_rotate_no_state_uses_first_slot():
     """With state=None, rotate uses queue index 0."""
     config = make_config_mock()
     with (
-        patch("src.rotation.HetznerAdapter") as MockAdapter,
+        patch("src.rotation.get_adapter") as mock_get_adapter,
         patch("src.rotation._install_xray_sync"),
         patch("src.rotation._verify_vless", new_callable=AsyncMock),
     ):
-        instance = MockAdapter.return_value
+        instance = MagicMock()
         instance.create_server.return_value = FAKE_SERVER
+        mock_get_adapter.return_value = instance
         from src.rotation import rotate
         new_state = await rotate(config, None)
     assert new_state.queue_index == 0
@@ -111,12 +112,13 @@ async def test_rotate_advances_queue_index():
     current_state = make_state(index=0)
     server_at_fsn1 = CreatedServer("100", "9.8.7.6", "hetzner", "fsn1")
     with (
-        patch("src.rotation.HetznerAdapter") as MockAdapter,
+        patch("src.rotation.get_adapter") as mock_get_adapter,
         patch("src.rotation._install_xray_sync"),
         patch("src.rotation._verify_vless", new_callable=AsyncMock),
     ):
-        instance = MockAdapter.return_value
+        instance = MagicMock()
         instance.create_server.return_value = server_at_fsn1
+        mock_get_adapter.return_value = instance
         from src.rotation import rotate
         new_state = await rotate(config, current_state)
     assert new_state.queue_index == 1
@@ -129,12 +131,13 @@ async def test_rotate_calls_destroy_when_state_provided():
     config = make_config_mock()
     current_state = make_state(index=0)
     with (
-        patch("src.rotation.HetznerAdapter") as MockAdapter,
+        patch("src.rotation.get_adapter") as mock_get_adapter,
         patch("src.rotation._install_xray_sync"),
         patch("src.rotation._verify_vless", new_callable=AsyncMock),
     ):
-        instance = MockAdapter.return_value
+        instance = MagicMock()
         instance.create_server.return_value = FAKE_SERVER
+        mock_get_adapter.return_value = instance
         from src.rotation import rotate
         await rotate(config, current_state)
     instance.destroy_server.assert_called_once_with(current_state.current_server_id)
@@ -145,12 +148,13 @@ async def test_rotate_no_destroy_when_no_state():
     """rotate() must NOT call destroy when state is None."""
     config = make_config_mock()
     with (
-        patch("src.rotation.HetznerAdapter") as MockAdapter,
+        patch("src.rotation.get_adapter") as mock_get_adapter,
         patch("src.rotation._install_xray_sync"),
         patch("src.rotation._verify_vless", new_callable=AsyncMock),
     ):
-        instance = MockAdapter.return_value
+        instance = MagicMock()
         instance.create_server.return_value = FAKE_SERVER
+        mock_get_adapter.return_value = instance
         from src.rotation import rotate
         await rotate(config, None)
     instance.destroy_server.assert_not_called()
@@ -161,12 +165,13 @@ async def test_rotate_returns_new_state_with_server_id():
     """rotate() returns RotationState with new server_id, IP, and location."""
     config = make_config_mock()
     with (
-        patch("src.rotation.HetznerAdapter") as MockAdapter,
+        patch("src.rotation.get_adapter") as mock_get_adapter,
         patch("src.rotation._install_xray_sync"),
         patch("src.rotation._verify_vless", new_callable=AsyncMock),
     ):
-        instance = MockAdapter.return_value
+        instance = MagicMock()
         instance.create_server.return_value = FAKE_SERVER
+        mock_get_adapter.return_value = instance
         from src.rotation import rotate
         new_state = await rotate(config, None)
     assert new_state.current_server_id == "99"

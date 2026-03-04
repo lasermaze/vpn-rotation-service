@@ -10,8 +10,8 @@ from typing import Optional
 import paramiko
 
 from src.config import Config
+from src.providers import get_adapter
 from src.providers.base import ServerSpec
-from src.providers.hetzner import HetznerAdapter
 from src.state import RotationState
 
 logger = logging.getLogger(__name__)
@@ -139,7 +139,11 @@ def _install_xray_sync(ip: str, config: Config) -> None:
         finally:
             sftp.close()
 
-        # Step 4: Enable and restart Xray
+        # Step 4: Open VPN port in firewall and enable Xray
+        logger.info("[%s] Opening port %d in firewall ...", ip, config.vpn.port)
+        _ssh_exec(ssh, f"ufw allow {config.vpn.port}/tcp && ufw --force enable")
+
+        # Step 5: Enable and restart Xray
         logger.info("[%s] Enabling and restarting Xray service ...", ip)
         _ssh_exec(ssh, "systemctl enable xray && systemctl restart xray")
 
@@ -194,7 +198,7 @@ async def _verify_vless(ip: str, port: int) -> None:
 
 
 async def rotate(
-    config: Config, state: Optional[RotationState]
+    config: Config, state: Optional[RotationState], warnings: Optional[list] = None
 ) -> RotationState:
     """
     Full destroy-provision-install-verify rotation cycle.
@@ -223,88 +227,106 @@ async def rotate(
         RuntimeError: SSH failure or VLESS port unreachable.
         TimeoutError: Server provisioning or deletion timed out.
     """
-    # Step 1 — Determine next slot
+    # Step 1 — Try each slot in the queue starting from the next one
     queue = config.rotation_queue
-    if state is None:
-        next_index = 0
-    else:
-        next_index = (state.queue_index + 1) % len(queue)
+    start_index = 0 if state is None else (state.queue_index + 1) % len(queue)
 
-    slot = queue[next_index]
-    provider_name, location_id = slot.split(":", 1)
-    logger.info(
-        "Rotation: next slot [%d] = %s (provider=%s, location=%s)",
-        next_index, slot, provider_name, location_id,
-    )
+    new_server = None
+    chosen_index = None
+    chosen_provider = None
+    last_exc = None
 
-    # Step 2 — Build adapter
-    provider_config = config.providers.get(provider_name)
-    if provider_config is None:
-        raise ValueError(
-            f"Unknown provider {provider_name!r} in rotation queue slot {slot!r}. "
-            f"Known providers: {list(config.providers)}"
+    for offset in range(len(queue)):
+        try_index = (start_index + offset) % len(queue)
+        slot = queue[try_index]
+        provider_name, location_id = slot.split(":", 1)
+
+        provider_config = config.providers.get(provider_name)
+        if provider_config is None:
+            logger.warning("Slot [%d] %s: unknown provider, skipping.", try_index, slot)
+            continue
+
+        matching_locations = [loc for loc in provider_config.locations if loc.id == location_id]
+        if not matching_locations:
+            logger.warning("Slot [%d] %s: location not in config, skipping.", try_index, slot)
+            continue
+
+        location_config = matching_locations[0]
+        server_name = f"vpn-{location_id}-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+        spec = ServerSpec(
+            location_id=location_id,
+            server_type=location_config.server_type,
+            image=provider_config.image,
+            ssh_key_name=provider_config.ssh_key_name,
+            name=server_name,
         )
 
-    if provider_name == "hetzner":
-        adapter = HetznerAdapter(api_key=provider_config.api_key)
-    else:
-        raise ValueError(
-            f"No adapter implemented for provider {provider_name!r}. "
-            "Currently only 'hetzner' is supported."
-        )
+        adapter = get_adapter(provider_name, config.providers[provider_name].api_key)
+        logger.info("Trying slot [%d] = %s ...", try_index, slot)
+        try:
+            new_server = await asyncio.to_thread(adapter.create_server, spec)
+            chosen_index = try_index
+            chosen_provider = provider_name
+            logger.info("Server provisioned: id=%s ip=%s", new_server.server_id, new_server.public_ip)
+            break
+        except Exception as exc:
+            msg = f"Slot [{try_index}] {slot} failed: {exc}"
+            logger.warning("%s — trying next.", msg)
+            if warnings is not None:
+                warnings.append(msg)
+            last_exc = exc
 
-    # Step 3 — Destroy current server (PRV-01)
+    if new_server is None:
+        raise RuntimeError(f"All {len(queue)} slots in rotation_queue failed. Last error: {last_exc}")
+
+    try:
+        # Step 4 — Install Xray via SSH (PRV-03)
+        logger.info("Installing Xray on %s ...", new_server.public_ip)
+        await asyncio.to_thread(_install_xray_sync, new_server.public_ip, config)
+        logger.info("Xray installed on %s.", new_server.public_ip)
+
+        # Step 5 — Verify VLESS reachable (PRV-04)
+        logger.info(
+            "Verifying VLESS port %d on %s ...", config.vpn.port, new_server.public_ip
+        )
+        await _verify_vless(ip=new_server.public_ip, port=config.vpn.port)
+        logger.info("VLESS verified on %s:%d", new_server.public_ip, config.vpn.port)
+    except Exception:
+        logger.warning(
+            "Setup failed on %s (id=%s) — destroying it to avoid orphan.",
+            new_server.public_ip, new_server.server_id,
+        )
+        try:
+            await asyncio.to_thread(adapter.destroy_server, new_server.server_id)
+            logger.info("Orphan server %s destroyed.", new_server.server_id)
+        except Exception as destroy_exc:
+            logger.warning("Could not destroy orphan server %s: %s", new_server.server_id, destroy_exc)
+        raise
+
+    # Step 6 — Destroy old server (PRV-01) — only after new one is confirmed working
     if state is not None and state.current_server_id:
         logger.info(
-            "Destroying current server %s on %s ...",
+            "Destroying old server %s on %s ...",
             state.current_server_id, state.current_provider,
         )
-        await asyncio.to_thread(adapter.destroy_server, state.current_server_id)
-        logger.info("Server %s destroyed.", state.current_server_id)
-
-    # Step 4 — Provision new server (PRV-02)
-    matching_locations = [
-        loc for loc in provider_config.locations if loc.id == location_id
-    ]
-    if not matching_locations:
-        raise ValueError(
-            f"Location {location_id!r} not found in provider {provider_name!r} config. "
-            f"Available: {[loc.id for loc in provider_config.locations]}"
-        )
-    location_config = matching_locations[0]
-
-    server_name = f"vpn-{location_id}-{datetime.utcnow().strftime('%Y%m%d%H%M')}"
-    spec = ServerSpec(
-        location_id=location_id,
-        server_type=location_config.server_type,
-        image=provider_config.image,
-        ssh_key_name=provider_config.ssh_key_name,
-        name=server_name,
-    )
-
-    logger.info("Provisioning new server: %s ...", server_name)
-    new_server = await asyncio.to_thread(adapter.create_server, spec)
-    logger.info(
-        "Server provisioned: id=%s ip=%s", new_server.server_id, new_server.public_ip
-    )
-
-    # Step 5 — Install Xray via SSH (PRV-03)
-    logger.info("Installing Xray on %s ...", new_server.public_ip)
-    await asyncio.to_thread(_install_xray_sync, new_server.public_ip, config)
-    logger.info("Xray installed on %s.", new_server.public_ip)
-
-    # Step 6 — Verify VLESS reachable (PRV-04)
-    logger.info(
-        "Verifying VLESS port %d on %s ...", config.vpn.port, new_server.public_ip
-    )
-    await _verify_vless(ip=new_server.public_ip, port=config.vpn.port)
-    logger.info("VLESS verified on %s:%d", new_server.public_ip, config.vpn.port)
+        try:
+            old_provider_cfg = config.providers.get(state.current_provider)
+            if old_provider_cfg is None:
+                raise ValueError(f"Provider {state.current_provider!r} not in config — cannot destroy old server")
+            destroy_adapter = get_adapter(state.current_provider, old_provider_cfg.api_key)
+            await asyncio.to_thread(destroy_adapter.destroy_server, state.current_server_id)
+            logger.info("Old server %s destroyed.", state.current_server_id)
+        except Exception as exc:
+            msg = f"Could not destroy old server {state.current_server_id} ({state.current_provider}): {exc}"
+            logger.warning(msg)
+            if warnings is not None:
+                warnings.append(msg)
 
     # Step 7 — Build and return new RotationState
     new_state = RotationState(
-        queue_index=next_index,
+        queue_index=chosen_index,
         current_server_id=new_server.server_id,
-        current_provider=provider_name,
+        current_provider=chosen_provider,
         current_location=location_id,
         current_ip=new_server.public_ip,
     )

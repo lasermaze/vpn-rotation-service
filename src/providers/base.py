@@ -4,6 +4,13 @@ from typing import Optional
 
 
 @dataclass
+class LocationInfo:
+    id: str           # e.g. "hel1"
+    name: str         # e.g. "Helsinki"
+    server_type: str  # smallest available type for this provider
+
+
+@dataclass
 class ServerSpec:
     """Specification for a server to create."""
     location_id: str        # Provider-specific location ID (e.g. "hel1")
@@ -45,4 +52,14 @@ class ProviderAdapter(ABC):
     @abstractmethod
     def get_server_ip(self, server_id: str) -> Optional[str]:
         """Return current public IP of a server, or None if not found."""
+        ...
+
+    @abstractmethod
+    def list_locations(self) -> list[LocationInfo]:
+        """Return all currently available locations for this provider."""
+        ...
+
+    @abstractmethod
+    def register_ssh_key(self, key_name: str, pub_key_text: str) -> str:
+        """Register SSH public key with provider. Returns ssh_key_name for config."""
         ...

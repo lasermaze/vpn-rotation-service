@@ -1,14 +1,17 @@
 """Unit tests for Phase 5 user report handlers (RPT-01 through RPT-04)."""
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import asyncio
 import pytest
 
 from src.bot import (
     CANCEL_CALLBACK,
     CONFIRM_CALLBACK,
+    _make_rotation_task,
     make_report_callback_handler,
     make_report_handler,
 )
+import src.bot as bot_module
 
 
 # ---------------------------------------------------------------------------
@@ -180,3 +183,32 @@ async def test_confirm_callback_launches_rotation_task():
         await handler(update, context)
 
     assert mock_create_task.called, "asyncio.create_task was not called — rotation task not dispatched"
+
+
+# ---------------------------------------------------------------------------
+# Test 7 — Concurrency guard: second rotation trigger dropped when lock held
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_second_rotation_dropped_when_lock_held():
+    """
+    If _rotation_lock is already held, _make_rotation_task must return early
+    without calling rotate() and must send the admin an 'already in progress' notice.
+    """
+    config = make_config_mock()
+    context = make_context()
+
+    with patch("src.rotation.rotate") as mock_rotate:
+        # Hold the lock for the duration of the test
+        async with bot_module._rotation_lock:
+            await _make_rotation_task(config, context)
+
+        # rotate() must not have been called
+        mock_rotate.assert_not_called()
+
+    # Admin must receive the "already in progress" notice
+    assert context.bot.send_message.called, "Admin should be notified that rotation is already in progress"
+    sent_texts = [call.kwargs.get("text", "") for call in context.bot.send_message.call_args_list]
+    assert any("already in progress" in t.lower() for t in sent_texts), (
+        f"Expected 'already in progress' in admin message, got: {sent_texts}"
+    )

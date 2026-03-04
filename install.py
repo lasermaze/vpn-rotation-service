@@ -19,7 +19,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import datetime
-import hashlib
 import os
 import pathlib
 import secrets
@@ -34,10 +33,10 @@ from itertools import zip_longest
 import paramiko
 import yaml
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
-from hcloud import Client as HcloudClient
-import vultr as vultr_lib
 
 from src.config import Config  # for validation before writing
+from src.providers import get_adapter
+from src.providers.base import ServerSpec
 
 
 # ---------------------------------------------------------------------------
@@ -85,9 +84,9 @@ def stage_prerequisites() -> dict:
     section("Prerequisites")
 
     # 1. Python version
-    if sys.version_info < (3, 11):
+    if sys.version_info < (3, 9):
         print(
-            f"\033[31m  ERROR: Python 3.11+ required, got {sys.version}.\033[0m"
+            f"\033[31m  ERROR: Python 3.9+ required, got {sys.version}.\033[0m"
         )
         sys.exit(1)
     print(f"  \033[32mPython {sys.version_info.major}.{sys.version_info.minor} OK\033[0m")
@@ -145,79 +144,6 @@ def stage_prerequisites() -> dict:
 
 
 # ---------------------------------------------------------------------------
-# SSH key registration helpers
-# ---------------------------------------------------------------------------
-
-def _register_ssh_key_hetzner(api_key: str, pub_key_text: str) -> str:
-    """Register (or find existing) SSH key in Hetzner.
-
-    Returns the key name (human-readable string used as ssh_key_name).
-    """
-    pub_key_text = pub_key_text.strip()
-
-    # Compute MD5 fingerprint from the base64 middle field
-    parts = pub_key_text.split()
-    if len(parts) < 2:
-        raise ValueError(f"Malformed public key: {pub_key_text!r}")
-    raw_bytes = base64.b64decode(parts[1])
-    md5_hex = hashlib.md5(raw_bytes).hexdigest()
-    fingerprint = ":".join(md5_hex[i:i+2] for i in range(0, len(md5_hex), 2))
-
-    client = HcloudClient(token=api_key)
-    existing = client.ssh_keys.get_all(fingerprint=fingerprint)
-    if existing:
-        print(f"  \033[32mSSH key already registered in Hetzner as '{existing[0].name}'\033[0m")
-        return existing[0].name
-
-    # Not found — register it
-    default_name = os.environ.get("USER", "installer") + "@local"
-    desired_name = prompt("Name for this SSH key in Hetzner", default=default_name)
-    created = client.ssh_keys.create(name=desired_name, public_key=pub_key_text)
-    print(f"  \033[32mSSH key registered as '{created.name}'\033[0m")
-    return created.name
-
-
-def _register_ssh_key_vultr(api_key: str, pub_key_text: str) -> str:
-    """Register (or find existing) SSH key in Vultr.
-
-    Returns the SSH key UUID (used as ssh_key_name in config.yaml for Vultr).
-    """
-    pub_key_text = pub_key_text.strip()
-
-    client = vultr_lib.Vultr(api_key)
-    default_name = os.environ.get("USER", "installer") + "@local"
-    desired_name = prompt("Name for this SSH key in Vultr", default=default_name)
-
-    # Check if a key with this name already exists
-    existing_keys = client.list_keys()
-    for key in existing_keys:
-        if key.get("name") == desired_name:
-            print(f"  \033[32mSSH key '{desired_name}' already registered in Vultr (id: {key['id']})\033[0m")
-            return key["id"]
-
-    # Register new key
-    result = client.create_key(name=desired_name, key=pub_key_text)
-    key_id = result["id"]
-    print(f"  \033[32mSSH key registered in Vultr (id: {key_id})\033[0m")
-    return key_id
-
-
-_SSH_KEY_REGISTRARS = {
-    "hetzner": _register_ssh_key_hetzner,
-    "vultr": _register_ssh_key_vultr,
-}
-
-
-def _register_ssh_key(provider_name: str, api_key: str, pub_key_text: str) -> str:
-    """Dispatch SSH key registration to the appropriate provider function."""
-    fn = _SSH_KEY_REGISTRARS.get(provider_name)
-    if fn is None:
-        print(f"  Unknown provider {provider_name!r} — cannot auto-register SSH key.")
-        return prompt("Enter ssh_key_name manually")
-    return fn(api_key, pub_key_text)
-
-
-# ---------------------------------------------------------------------------
 # Stage 2 — Providers
 # ---------------------------------------------------------------------------
 
@@ -255,26 +181,45 @@ def stage_providers(prereqs: dict) -> dict:
         else:
             image = prompt("Server image (e.g. ubuntu-24.04)")
 
-        num_locs_str = prompt("How many locations?", default="1")
-        num_locs = int(num_locs_str)
+        # Fetch locations via adapter
+        locations = None
+        try:
+            adapter = get_adapter(provider_name, api_key)
+            locs = adapter.list_locations()
+            if locs:
+                locations = [{"id": l.id, "name": l.name, "server_type": l.server_type} for l in locs]
+                print(f"  Found {len(locations)} available locations: {[l['id'] for l in locations]}")
+        except ValueError:
+            pass  # Unknown provider — fall through to manual entry
+        except Exception as exc:
+            print(f"  WARNING: Could not fetch locations from {provider_name}: {exc}")
 
-        locations = []
-        for j in range(num_locs):
-            print(f"\n    --- Location {j + 1} of {num_locs} ---")
-            loc_id = prompt("    Location ID (e.g. hel1, ams)")
-            loc_name = prompt("    Location name (e.g. Helsinki)")
-            loc_server_type = prompt("    Server type (e.g. cx23, vc2-1c-1gb)")
-            locations.append({
-                "id": loc_id,
-                "name": loc_name,
-                "server_type": loc_server_type,
-            })
+        if not locations:
+            print("  Could not auto-fetch locations — entering manually.")
+            num_locs_str = prompt("How many locations?", default="1")
+            num_locs = int(num_locs_str)
+            locations = []
+            for j in range(num_locs):
+                print(f"\n    --- Location {j + 1} of {num_locs} ---")
+                loc_id = prompt("    Location ID (e.g. hel1, ams)")
+                loc_name = prompt("    Location name (e.g. Helsinki)")
+                loc_server_type = prompt("    Server type (e.g. cx23, vc2-1c-1gb)")
+                locations.append({"id": loc_id, "name": loc_name, "server_type": loc_server_type})
 
-        # Register SSH key with provider
+        # Register SSH key via adapter
         print(f"\n  Registering SSH key with {provider_name}...")
-        ssh_key_ref = _register_ssh_key(
-            provider_name, api_key, prereqs["ssh_pub_key_text"]
-        )
+        try:
+            adapter = get_adapter(provider_name, api_key)
+            default_name = os.environ.get("USER", "installer") + "@local"
+            key_name = prompt(f"Name for this SSH key in {provider_name}", default=default_name)
+            ssh_key_ref = adapter.register_ssh_key(key_name, prereqs["ssh_pub_key_text"])
+            print(f"  \033[32mSSH key registered: {ssh_key_ref}\033[0m")
+        except ValueError:
+            print(f"  Unknown provider {provider_name!r} — cannot auto-register SSH key.")
+            ssh_key_ref = prompt("Enter ssh_key_name manually")
+        except Exception as exc:
+            print(f"  SSH key registration failed: {exc}")
+            ssh_key_ref = prompt("Enter ssh_key_name manually")
 
         providers[provider_name] = {
             "enabled": True,
@@ -564,93 +509,13 @@ After=network.target
 Type=simple
 User=root
 WorkingDirectory=/opt/vpn-rotation
-ExecStart=/opt/vpn-rotation/venv/bin/python /opt/vpn-rotation/src/main.py
+ExecStart=/opt/vpn-rotation/venv/bin/python -m src.main
 Restart=always
 RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
 """
-
-_CONTROL_SERVER_TYPES = {
-    "hetzner": "cx22",
-    "vultr": "vc2-1c-1gb",
-}
-
-
-def _control_server_type(provider_name: str) -> str:
-    """Return the default control server type for a given provider."""
-    return _CONTROL_SERVER_TYPES.get(provider_name, "cx22")
-
-
-def _provision_hetzner(provider_cfg: dict, ssh_key_name: str) -> str:
-    """Provision a control server on Hetzner. Returns the public IP."""
-    from hcloud.images import Image
-    from hcloud.locations import Location
-    from hcloud.server_types import ServerType
-    from hcloud.ssh_keys import SSHKey
-
-    client = HcloudClient(token=provider_cfg["api_key"])
-    location = provider_cfg["locations"][0]
-    server_type = _control_server_type("hetzner")
-    name = f"vpn-control-{datetime.datetime.utcnow().strftime('%Y%m%d%H%M')}"
-    resp = client.servers.create(
-        name=name,
-        server_type=ServerType(name=server_type),
-        image=Image(name=provider_cfg["image"]),
-        location=Location(name=location["id"]),
-        ssh_keys=[SSHKey(name=ssh_key_name)],
-    )
-    server = resp.server
-    print(f"  Control server created (id={server.id}), waiting for 'running' status...")
-    for _ in range(30):
-        server = client.servers.get_by_id(server.id)
-        if server.status == "running":
-            break
-        time.sleep(5)
-    else:
-        raise TimeoutError("Control server did not reach 'running' in 150s")
-    return server.public_net.ipv4.ip
-
-
-def _provision_vultr(provider_cfg: dict, ssh_key_name: str) -> str:
-    """Provision a control server on Vultr. Returns the public IP."""
-    client = vultr_lib.Vultr(provider_cfg["api_key"])
-    location = provider_cfg["locations"][0]
-    server_type = _control_server_type("vultr")
-    name = f"vpn-control-{datetime.datetime.utcnow().strftime('%Y%m%d%H%M')}"
-    inst = client.create_instance(
-        region=location["id"],
-        plan=server_type,
-        os_id=int(provider_cfg["image"]),
-        sshkey_id=[ssh_key_name],
-        label=name,
-        hostname=name,
-    )
-    instance_id = inst["id"]
-    print(f"  Control server created (id={instance_id}), waiting for 'active' status...")
-    for _ in range(36):
-        inst = client.get_instance(instance_id)
-        if inst["status"] == "active" and inst["power_status"] == "running":
-            break
-        time.sleep(10)
-    else:
-        raise TimeoutError("Control server did not start in 360s")
-    return inst["main_ip"]
-
-
-_PROVISION_FNS = {
-    "hetzner": _provision_hetzner,
-    "vultr": _provision_vultr,
-}
-
-
-def _provision_control_server(provider_name: str, provider_cfg: dict, ssh_key_name: str) -> str:
-    """Provision a control server at the first location of the given provider. Returns the public IP."""
-    fn = _PROVISION_FNS.get(provider_name)
-    if fn is None:
-        raise RuntimeError(f"Cannot auto-provision control server for provider {provider_name!r}")
-    return fn(provider_cfg, ssh_key_name)
 
 
 def _sftp_put_dir(sftp, local_dir: pathlib.Path, remote_dir: str) -> None:
@@ -712,12 +577,19 @@ def _deploy_via_ssh(ip: str, project_root: pathlib.Path) -> None:
         _sftp_put_dir(sftp, project_root / "src", "/opt/vpn-rotation/src")
         sftp.put(str(project_root / "config.yaml"), "/opt/vpn-rotation/config.yaml")
         sftp.put(str(project_root / "pyproject.toml"), "/opt/vpn-rotation/pyproject.toml")
+        # Upload SSH private key so the bot can SSH into provisioned VPN servers
+        ssh_priv = pathlib.Path.home() / ".ssh" / "id_ed25519"
+        if ssh_priv.exists():
+            _ssh_exec(ssh, "mkdir -p /root/.ssh && chmod 700 /root/.ssh")
+            sftp.put(str(ssh_priv), "/root/.ssh/id_ed25519")
+            _ssh_exec(ssh, "chmod 600 /root/.ssh/id_ed25519")
         sftp.close()
 
         # Create venv and install project
         print("  Creating venv and installing dependencies...")
         _ssh_exec(ssh, "python3 -m venv /opt/vpn-rotation/venv")
-        _ssh_exec(ssh, "/opt/vpn-rotation/venv/bin/pip install -q -e /opt/vpn-rotation")
+        _ssh_exec(ssh, "/opt/vpn-rotation/venv/bin/pip install -q --upgrade pip setuptools")
+        _ssh_exec(ssh, "/opt/vpn-rotation/venv/bin/pip install -q python-telegram-bot pyyaml hcloud cloudflare paramiko pydantic vultr-python")
 
         # Write systemd unit via SFTP
         print("  Writing systemd service unit...")
@@ -744,15 +616,33 @@ def stage_deploy_control_server(config_data: dict) -> str:
     ssh_key_name = first_provider_cfg["ssh_key_name"]
 
     print(f"  Provisioning control server at {first_provider_name}:{first_provider_cfg['locations'][0]['id']}")
-    print(f"  Server type: {_control_server_type(first_provider_name)}")
     print(f"  This will incur cloud costs. The control server runs the Telegram bot continuously.")
     if not confirm("Provision control server now?"):
         print("  Skipping control server deployment.")
         return ""
 
     try:
-        ip = _provision_control_server(first_provider_name, first_provider_cfg, ssh_key_name)
-        print(f"  Control server provisioned: {ip}")
+        adapter = get_adapter(first_provider_name, first_provider_cfg["api_key"])
+        name = f"vpn-control-{datetime.datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+        ip = None
+        for loc in first_provider_cfg["locations"]:
+            spec = ServerSpec(
+                location_id=loc["id"],
+                server_type=loc["server_type"],
+                image=first_provider_cfg["image"],
+                ssh_key_name=ssh_key_name,
+                name=name,
+            )
+            try:
+                print(f"  Trying location {loc['id']}...")
+                server = adapter.create_server(spec)
+                ip = server.public_ip
+                print(f"  Control server provisioned: {ip}")
+                break
+            except Exception as exc:
+                print(f"  Location {loc['id']} unavailable: {exc}")
+        if ip is None:
+            raise RuntimeError("All locations failed for control server provisioning")
     except Exception as exc:
         print(f"  ERROR provisioning control server: {exc}")
         if not confirm("Continue anyway (skip control server)?"):
@@ -829,32 +719,53 @@ def stage_first_rotation(config_path: str) -> tuple:
 # ---------------------------------------------------------------------------
 
 def main() -> None:
-    section("VPN Rotation Service — Installation")
-    print("This script will guide you through setting up your VPN rotation service.")
-    print("It will: check prerequisites, collect credentials, write config.yaml,")
-    print("deploy the control server, and provision your first VPN instance.")
-    print()
-
-    prereqs = stage_prerequisites()
-    provider_data = stage_providers(prereqs)
-    vpn_data = stage_vpn_secrets()
-    cf_data = stage_cloudflare()
-    tg_data = stage_telegram()
-
-    rotation_queue = _build_rotation_queue(provider_data["providers"])
-
-    config_data = {
-        **provider_data,
-        "rotation_queue": rotation_queue,
-        **vpn_data,
-        **cf_data,
-        **tg_data,
-        "state_file": "state.json",
-    }
-
-    stage_review_and_write(config_data)
+    import argparse
+    parser = argparse.ArgumentParser(description="VPN Rotation Service — Installer")
+    parser.add_argument(
+        "--skip-config",
+        action="store_true",
+        help="Skip credential collection and config.yaml writing; use existing config.yaml",
+    )
+    args = parser.parse_args()
 
     config_path = str(pathlib.Path(__file__).parent / "config.yaml")
+
+    section("VPN Rotation Service — Installation")
+
+    if args.skip_config:
+        if not pathlib.Path(config_path).exists():
+            print("\033[31m  ERROR: --skip-config requires an existing config.yaml\033[0m")
+            sys.exit(1)
+        print("  Skipping configuration — using existing config.yaml")
+        print()
+        stage_prerequisites()
+        import yaml as _yaml
+        with open(config_path) as _f:
+            config_data = _yaml.safe_load(_f)
+    else:
+        print("This script will guide you through setting up your VPN rotation service.")
+        print("It will: check prerequisites, collect credentials, write config.yaml,")
+        print("deploy the control server, and provision your first VPN instance.")
+        print()
+
+        prereqs = stage_prerequisites()
+        provider_data = stage_providers(prereqs)
+        vpn_data = stage_vpn_secrets()
+        cf_data = stage_cloudflare()
+        tg_data = stage_telegram()
+
+        rotation_queue = _build_rotation_queue(provider_data["providers"])
+
+        config_data = {
+            **provider_data,
+            "rotation_queue": rotation_queue,
+            **vpn_data,
+            **cf_data,
+            **tg_data,
+            "state_file": "state.json",
+        }
+
+        stage_review_and_write(config_data)
 
     control_ip = stage_deploy_control_server(config_data)
 

@@ -22,6 +22,8 @@ from src.vless import build_vless_uri
 
 logger = logging.getLogger(__name__)
 
+_rotation_lock = asyncio.Lock()
+
 CONFIRM_CALLBACK = "report:confirm"
 CANCEL_CALLBACK = "report:cancel"
 
@@ -43,37 +45,62 @@ async def _make_rotation_task(config: Config, context: ContextTypes.DEFAULT_TYPE
     On error: log exception and notify admin via send_message.
     Intended to be wrapped in asyncio.create_task() by callers.
     """
-    try:
-        current_state = load_state(config.state_file)
-        new_state = await rotate(config, current_state)
-        save_state(new_state, config.state_file)
-
-        # DNS-01: Update Cloudflare A record to new server IP
-        await asyncio.to_thread(update_dns, config.cloudflare, new_state.current_ip)
-
-        # CFG-01, CFG-02: Build vless:// URI and broadcast to all registered users
-        vless_uri = build_vless_uri(config.vpn)
-        all_user_ids = list(config.telegram.allowed_user_ids) + [config.telegram.admin_user_id]
-        message = (
-            f"Rotation complete. New server ready.\n\n"
-            f"Your new VPN connection:\n"
-            f"`{vless_uri}`"
-        )
-        for user_id in all_user_ids:
-            try:
-                await context.bot.send_message(chat_id=user_id, text=message, parse_mode="Markdown")
-            except Exception as send_exc:
-                logger.warning("Failed to send vless to user %s: %s", user_id, send_exc)
-
-    except Exception as exc:
-        logger.exception("Rotation failed: %s", exc)
+    if _rotation_lock.locked():
+        logger.warning("Rotation already in progress — ignoring duplicate trigger.")
         try:
             await context.bot.send_message(
                 chat_id=config.telegram.admin_user_id,
-                text=f"Rotation failed: {exc}",
+                text="Rotation already in progress — request ignored.",
             )
-        except Exception as notify_exc:
-            logger.warning("Failed to notify admin of rotation failure: %s", notify_exc)
+        except Exception:
+            pass
+        return
+
+    async with _rotation_lock:
+        try:
+            current_state = load_state(config.state_file)
+            slot_warnings: list = []
+            new_state = await rotate(config, current_state, warnings=slot_warnings)
+            save_state(new_state, config.state_file)
+
+            if slot_warnings:
+                warning_text = "Rotation completed with warnings:\n" + "\n".join(
+                    f"- {w}" for w in slot_warnings
+                )
+                try:
+                    await context.bot.send_message(
+                        chat_id=config.telegram.admin_user_id,
+                        text=warning_text,
+                    )
+                except Exception as notify_exc:
+                    logger.warning("Failed to send slot warnings to admin: %s", notify_exc)
+
+            # DNS-01: Update Cloudflare A record to new server IP
+            await asyncio.to_thread(update_dns, config.cloudflare, new_state.current_ip)
+
+            # CFG-01, CFG-02: Build vless:// URI and broadcast to all registered users
+            vless_uri = build_vless_uri(config.vpn)
+            all_user_ids = list(config.telegram.allowed_user_ids) + [config.telegram.admin_user_id]
+            message = (
+                f"Rotation complete. New server ready.\n\n"
+                f"Your new VPN connection:\n"
+                f"`{vless_uri}`"
+            )
+            for user_id in all_user_ids:
+                try:
+                    await context.bot.send_message(chat_id=user_id, text=message, parse_mode="Markdown")
+                except Exception as send_exc:
+                    logger.warning("Failed to send vless to user %s: %s", user_id, send_exc)
+
+        except Exception as exc:
+            logger.exception("Rotation failed: %s", exc)
+            try:
+                await context.bot.send_message(
+                    chat_id=config.telegram.admin_user_id,
+                    text=f"Rotation failed: {exc}",
+                )
+            except Exception as notify_exc:
+                logger.warning("Failed to notify admin of rotation failure: %s", notify_exc)
 
 
 def make_start_handler(config: Config):
