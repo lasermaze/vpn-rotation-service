@@ -22,10 +22,10 @@
 
 ### Reporting
 
-- [ ] **RPT-01**: User sends a specific command (e.g. `/rotate` or "не работает") to report an outage
-- [ ] **RPT-02**: Bot asks user to confirm before starting rotation
-- [ ] **RPT-03**: Bot notifies user(s) that rotation is in progress
-- [ ] **RPT-04**: Bot notifies all users when rotation completes
+- [x] **RPT-01**: User sends a specific command (e.g. `/rotate` or "не работает") to report an outage
+- [x] **RPT-02**: Bot asks user to confirm before starting rotation
+- [x] **RPT-03**: Bot notifies user(s) that rotation is in progress
+- [x] **RPT-04**: Bot notifies all users when rotation completes
 
 ### Server Provisioning
 
@@ -111,10 +111,10 @@ Updated during roadmap creation: 2026-03-02
 | DNS-02 | Phase 4 | Complete |
 | CFG-01 | Phase 4 | Complete |
 | CFG-02 | Phase 4 | Complete |
-| RPT-01 | Phase 5 | Pending |
-| RPT-02 | Phase 5 | Pending |
-| RPT-03 | Phase 5 | Pending |
-| RPT-04 | Phase 5 | Pending |
+| RPT-01 | Phase 5 | Complete |
+| RPT-02 | Phase 5 | Complete |
+| RPT-03 | Phase 5 | Complete |
+| RPT-04 | Phase 5 | Complete |
 | ADM-01 | Phase 6 | Pending |
 | ADM-02 | Phase 6 | Pending |
 | ADM-03 | Phase 6 | Pending |

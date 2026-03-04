@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-03-03T03:23:43.562Z"
+last_updated: "2026-03-04T01:43:32.685Z"
 progress:
-  total_phases: 4
+  total_phases: 5
   completed_phases: 4
-  total_plans: 8
-  completed_plans: 8
+  total_plans: 10
+  completed_plans: 9
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 4 COMPLETE — DNS Update + Config Distribution done
+**Current focus:** Phase 5 IN PROGRESS — User Outage Reporting (plan 1 of 2 complete)
 
 ## Current Position
 
-Phase: 4 of 4 (DNS + Config Distribution) — COMPLETE
-Plan: 2 of 2 in phase — Plan 2 COMPLETE
-Status: Phase 4 Complete
-Last activity: 2026-03-03 — Phase 4 plan 02 complete: unit tests (test_dns.py, test_vless.py) + bot.py DNS update + vless broadcast (CFG-01 satisfied)
+Phase: 5 of 5 (User Outage Reporting) — IN PROGRESS
+Plan: 1 of 2 in phase — Plan 1 COMPLETE
+Status: Phase 5 Plan 1 Complete
+Last activity: 2026-03-04 — Phase 5 plan 01 complete: /report command with inline keyboard + _make_rotation_task shared helper (RPT-01, RPT-02, RPT-03, RPT-04 satisfied)
 
-Progress: [██████████] 85%
+Progress: [██████████] 90%
 
 ## Performance Metrics
 
@@ -53,6 +53,7 @@ Progress: [██████████] 85%
 | Phase 03-server-provisioning P02 | 2 | 2 tasks | 2 files |
 | Phase 04-dns-config-distribution P01 | 1 | 2 tasks | 3 files |
 | Phase 04-dns-config-distribution P02 | 2 | 2 tasks | 3 files |
+| Phase 05-user-outage-reporting P01 | 1 | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -88,6 +89,9 @@ Recent decisions affecting current work:
 - [Phase 04-dns-config-distribution]: broadcast to all_user_ids = allowed_user_ids + [admin_user_id] — admin always notified even if also in allowed list
 - [Phase 04-dns-config-distribution]: no separate admin-only completion reply — vless:// broadcast to all users replaces it
 - [Phase 04-dns-config-distribution]: parse_mode=Markdown for vless:// broadcast so URI renders in monospace code block
+- [Phase 05-user-outage-reporting]: Extracted _make_rotation_task as module-level coroutine — eliminates duplication between /rotate and /report
+- [Phase 05-user-outage-reporting]: No pattern= filter on CallbackQueryHandler — only one callback source; handler checks query.data internally
+- [Phase 05-user-outage-reporting]: /report available to all registered users via is_allowed guard — not admin-only
 
 ### Pending Todos
 
@@ -99,6 +103,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-03
-Stopped at: Phase 4 plan 02 complete — unit tests (test_dns.py, test_vless.py) + bot.py wired with DNS update and vless:// broadcast (CFG-01 satisfied). Phase 4 fully complete.
+Last session: 2026-03-04
+Stopped at: Completed 05-user-outage-reporting-01-PLAN.md — /report command + inline keyboard + _make_rotation_task shared helper. RPT-01 through RPT-04 satisfied.
 Resume file: None
