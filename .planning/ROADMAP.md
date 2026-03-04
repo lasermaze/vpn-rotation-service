@@ -117,7 +117,7 @@ Plans:
 **Goal**: A single `install.py` script takes a user from zero to a fully operational VPN rotation service — checking prerequisites, configuring providers (with SSH key auto-registration), generating VPN secrets, writing config.yaml, deploying the control server, and provisioning the first VPN instance
 **Requirements**: INST-01, INST-02, INST-03, INST-04, INST-05, INST-06, INST-07
 **Depends on:** Phase 6
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Requirements:
 - **INST-01**: Script checks Python 3.11+, SSH key, and pip deps — offering to fix each
@@ -146,7 +146,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 4. DNS + Config Distribution | 2/2 | Complete   | 2026-03-03 |
 | 5. User Outage Reporting | 2/2 | Complete   | 2026-03-04 |
 | 6. Admin Controls | TBD | Not started | - |
-| 7. Interactive Installation Script | 2/3 | In Progress|  |
+| 7. Interactive Installation Script | 3/3 | Complete   | 2026-03-04 |
 
 ### Phase 8: Rotate servers without rotating client keys — keep stable keys per user but swap underlying server IPs
 
