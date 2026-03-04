@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-03-04T01:48:38.702Z"
+last_updated: "2026-03-04T03:40:05.132Z"
 progress:
-  total_phases: 5
+  total_phases: 7
   completed_phases: 5
-  total_plans: 10
-  completed_plans: 10
+  total_plans: 13
+  completed_plans: 11
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 5 COMPLETE — User Outage Reporting (all 2 plans complete)
+**Current focus:** Phase 7 IN PROGRESS — Interactive Installation Script (plan 1 of 3 complete)
 
 ## Current Position
 
-Phase: 5 of 5 (User Outage Reporting) — COMPLETE
-Plan: 2 of 2 in phase — Plan 2 COMPLETE
-Status: All phases complete
-Last activity: 2026-03-04 — Phase 5 plan 02 complete: 6 unit tests for /report flow covering RPT-01 through RPT-04 (38 tests passing total)
+Phase: 7 of 7 (Interactive Installation Script) — IN PROGRESS
+Plan: 1 of 3 in phase — Plan 1 COMPLETE
+Status: Phase 7 active — plan 02 (deploy control server) is next
+Last activity: 2026-03-04 — Phase 7 plan 01 complete: install.py stages 1-6 (16 functions, X25519 keypair gen/derive, SSH key auto-registration, atomic config.yaml write)
 
-Progress: [██████████] 100%
+Progress: [████████░░] 84%
 
 ## Performance Metrics
 
@@ -55,6 +55,7 @@ Progress: [██████████] 100%
 | Phase 04-dns-config-distribution P02 | 2 | 2 tasks | 3 files |
 | Phase 05-user-outage-reporting P01 | 1 | 1 tasks | 1 files |
 | Phase 05-user-outage-reporting P02 | 2 | 1 tasks | 1 files |
+| Phase 07-interactive-installation-script-with-guided-setup P01 | 2 | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -94,6 +95,14 @@ Recent decisions affecting current work:
 - [Phase 05-user-outage-reporting]: No pattern= filter on CallbackQueryHandler — only one callback source; handler checks query.data internally
 - [Phase 05-user-outage-reporting]: /report available to all registered users via is_allowed guard — not admin-only
 - [Phase 05-user-outage-reporting]: cancel callback test extracts edit_message_text text via .args[0] with .kwargs fallback — handles positional vs keyword arg call style
+- [Phase 07-interactive-installation-script-with-guided-setup]: from __future__ import annotations added so install.py imports on Python 3.9 while enforcing 3.11+ at runtime
+- [Phase 07-interactive-installation-script-with-guided-setup]: Vultr SSH key registration matches by name (not fingerprint) — Vultr API list_keys does not expose fingerprint
+- [Phase 07-interactive-installation-script-with-guided-setup]: _SSH_KEY_REGISTRARS dispatch dict for provider SSH key registration — custom providers fall back to manual prompt
+
+### Roadmap Evolution
+
+- Phase 7 added: Interactive installation script with guided setup
+- Phase 8 added: Rotate servers without rotating client keys — keep stable keys per user but swap underlying server IPs
 
 ### Pending Todos
 
@@ -106,5 +115,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-04
-Stopped at: Completed 05-user-outage-reporting-02-PLAN.md — 6 unit tests for /report flow. All 38 tests passing. All phases complete.
+Stopped at: Completed 07-interactive-installation-script-with-guided-setup-01-PLAN.md — install.py stages 1-6 implemented (16 functions, atomic config.yaml write, X25519 keypair gen/derive). 2 commits: 08a1f43, c8481d4.
 Resume file: None
