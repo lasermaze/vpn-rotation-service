@@ -12,9 +12,8 @@ state.json
 client-configs/
 server-configs/
 
-# Dev tooling and planning docs
+# Dev tooling
 .claude/
-.planning/
 
 # Stray files
 =*
