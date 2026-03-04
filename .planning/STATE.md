@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-03-04T03:40:05.132Z"
+last_updated: "2026-03-04T03:44:55.264Z"
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 13
-  completed_plans: 11
+  completed_plans: 12
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 7 IN PROGRESS — Interactive Installation Script (plan 1 of 3 complete)
+**Current focus:** Phase 7 IN PROGRESS — Interactive Installation Script (plan 2 of 3 complete)
 
 ## Current Position
 
 Phase: 7 of 7 (Interactive Installation Script) — IN PROGRESS
-Plan: 1 of 3 in phase — Plan 1 COMPLETE
-Status: Phase 7 active — plan 02 (deploy control server) is next
-Last activity: 2026-03-04 — Phase 7 plan 01 complete: install.py stages 1-6 (16 functions, X25519 keypair gen/derive, SSH key auto-registration, atomic config.yaml write)
+Plan: 2 of 3 in phase — Plan 2 COMPLETE
+Status: Phase 7 active — plan 03 (UAT/docs) is next
+Last activity: 2026-03-04 — Phase 7 plan 02 complete: install.py stages 7-8 added (deploy control server, first VPN rotation, Done section). 28 functions, 880 lines. Commits: 2c1b4a9, d946a7d.
 
-Progress: [████████░░] 84%
+Progress: [█████████░] 90%
 
 ## Performance Metrics
 
@@ -56,6 +56,7 @@ Progress: [████████░░] 84%
 | Phase 05-user-outage-reporting P01 | 1 | 1 tasks | 1 files |
 | Phase 05-user-outage-reporting P02 | 2 | 1 tasks | 1 files |
 | Phase 07-interactive-installation-script-with-guided-setup P01 | 2 | 2 tasks | 1 files |
+| Phase 07 P02 | 2 | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -98,6 +99,8 @@ Recent decisions affecting current work:
 - [Phase 07-interactive-installation-script-with-guided-setup]: from __future__ import annotations added so install.py imports on Python 3.9 while enforcing 3.11+ at runtime
 - [Phase 07-interactive-installation-script-with-guided-setup]: Vultr SSH key registration matches by name (not fingerprint) — Vultr API list_keys does not expose fingerprint
 - [Phase 07-interactive-installation-script-with-guided-setup]: _SSH_KEY_REGISTRARS dispatch dict for provider SSH key registration — custom providers fall back to manual prompt
+- [Phase 07-02]: paramiko/datetime at top-level imports — both are hard dependencies; src.* deferred inside _run_first_rotation() to avoid import side effects
+- [Phase 07-02]: _ssh_exec copied verbatim from rotation.py — install.py is self-contained for deployment; asyncio loop guard added before asyncio.run()
 
 ### Roadmap Evolution
 
@@ -115,5 +118,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-04
-Stopped at: Completed 07-interactive-installation-script-with-guided-setup-01-PLAN.md — install.py stages 1-6 implemented (16 functions, atomic config.yaml write, X25519 keypair gen/derive). 2 commits: 08a1f43, c8481d4.
+Stopped at: Completed 07-interactive-installation-script-with-guided-setup-02-PLAN.md — install.py complete with all 8 stages (28 functions, 880 lines). Commits: 2c1b4a9 (stage_deploy_control_server), d946a7d (stage_first_rotation + main() wiring).
 Resume file: None
