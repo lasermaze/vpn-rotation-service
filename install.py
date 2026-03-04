@@ -14,6 +14,8 @@ Stage 7-8 (Plan 02):
   - First VPN rotation / VLESS URI delivery
 """
 
+from __future__ import annotations
+
 import asyncio  # noqa: F401 — available for Plan 02 extension
 import base64
 import hashlib
