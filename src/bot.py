@@ -4,9 +4,10 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING
 
-from telegram import Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import (
     ApplicationBuilder,
+    CallbackQueryHandler,
     CommandHandler,
     ContextTypes,
     MessageHandler,
@@ -21,6 +22,9 @@ from src.vless import build_vless_uri
 
 logger = logging.getLogger(__name__)
 
+CONFIRM_CALLBACK = "report:confirm"
+CANCEL_CALLBACK = "report:cancel"
+
 
 def is_allowed(user_id: int, config: Config) -> bool:
     """Return True if user_id is in allowed_user_ids OR equals admin_user_id."""
@@ -30,6 +34,46 @@ def is_allowed(user_id: int, config: Config) -> bool:
 def is_admin(user_id: int, config: Config) -> bool:
     """Return True if user_id equals admin_user_id."""
     return user_id == config.telegram.admin_user_id
+
+
+async def _make_rotation_task(config: Config, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """
+    Shared rotation coroutine: rotate server, update DNS, broadcast vless:// URI to all users.
+
+    On error: log exception and notify admin via send_message.
+    Intended to be wrapped in asyncio.create_task() by callers.
+    """
+    try:
+        current_state = load_state(config.state_file)
+        new_state = await rotate(config, current_state)
+        save_state(new_state, config.state_file)
+
+        # DNS-01: Update Cloudflare A record to new server IP
+        await asyncio.to_thread(update_dns, config.cloudflare, new_state.current_ip)
+
+        # CFG-01, CFG-02: Build vless:// URI and broadcast to all registered users
+        vless_uri = build_vless_uri(config.vpn)
+        all_user_ids = list(config.telegram.allowed_user_ids) + [config.telegram.admin_user_id]
+        message = (
+            f"Rotation complete. New server ready.\n\n"
+            f"Your new VPN connection:\n"
+            f"`{vless_uri}`"
+        )
+        for user_id in all_user_ids:
+            try:
+                await context.bot.send_message(chat_id=user_id, text=message, parse_mode="Markdown")
+            except Exception as send_exc:
+                logger.warning("Failed to send vless to user %s: %s", user_id, send_exc)
+
+    except Exception as exc:
+        logger.exception("Rotation failed: %s", exc)
+        try:
+            await context.bot.send_message(
+                chat_id=config.telegram.admin_user_id,
+                text=f"Rotation failed: {exc}",
+            )
+        except Exception as notify_exc:
+            logger.warning("Failed to notify admin of rotation failure: %s", notify_exc)
 
 
 def make_start_handler(config: Config):
@@ -52,7 +96,8 @@ def make_help_handler(config: Config):
         user_section = (
             "Available commands:\n"
             "/start — Check that the bot is active\n"
-            "/help  — Show this help message"
+            "/help  — Show this help message\n"
+            "/report — Report a VPN outage and request rotation"
         )
         if is_admin(user_id, config):
             admin_section = (
@@ -97,8 +142,8 @@ def make_rotate_handler(config: Config):
     """
     Factory: returns a /rotate handler (admin only) that triggers server rotation.
 
-    Responds immediately ("Rotation started..."), runs rotate() as a background task,
-    then sends a completion message with the new IP when done.
+    Responds immediately ("Rotation started..."), runs rotation as a background task,
+    then sends a completion message with the new vless:// URI when done.
     """
     async def handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         user_id = update.effective_user.id
@@ -108,38 +153,69 @@ def make_rotate_handler(config: Config):
             await update.message.reply_text("This command is for admin only.")
             return
 
-        current_state = load_state(config.state_file)
         await update.message.reply_text(
             "Rotation started. This takes 2-5 minutes. I'll message you when done."
         )
+        asyncio.create_task(_make_rotation_task(config, context))
 
-        async def _do_rotate():
-            try:
-                new_state = await rotate(config, current_state)
-                save_state(new_state, config.state_file)
+    return handler
 
-                # DNS-01: Update Cloudflare A record to new server IP
-                await asyncio.to_thread(update_dns, config.cloudflare, new_state.current_ip)
 
-                # CFG-01, CFG-02: Build vless:// URI and broadcast to all registered users
-                vless_uri = build_vless_uri(config.vpn)
-                all_user_ids = list(config.telegram.allowed_user_ids) + [config.telegram.admin_user_id]
-                message = (
-                    f"Rotation complete. New server ready.\n\n"
-                    f"Your new VPN connection:\n"
-                    f"`{vless_uri}`"
-                )
-                for user_id in all_user_ids:
-                    try:
-                        await context.bot.send_message(chat_id=user_id, text=message, parse_mode="Markdown")
-                    except Exception as send_exc:
-                        logger.warning("Failed to send vless to user %s: %s", user_id, send_exc)
+def make_report_handler(config: Config):
+    """
+    Factory: returns a /report handler available to all registered users.
 
-            except Exception as exc:
-                logger.exception("Rotation failed: %s", exc)
-                await update.message.reply_text(f"Rotation failed: {exc}")
+    Sends an inline keyboard asking the user to confirm or cancel rotation.
+    """
+    async def handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        user_id = update.effective_user.id
+        if not is_allowed(user_id, config):
+            return
+        keyboard = InlineKeyboardMarkup([
+            [
+                InlineKeyboardButton("Yes, rotate now", callback_data=CONFIRM_CALLBACK),
+                InlineKeyboardButton("Cancel", callback_data=CANCEL_CALLBACK),
+            ]
+        ])
+        await update.message.reply_text(
+            "VPN not working? Tap 'Yes' to rotate to a new server. This takes 2\u20135 minutes.",
+            reply_markup=keyboard,
+        )
+    return handler
 
-        asyncio.create_task(_do_rotate())
+
+def make_report_callback_handler(config: Config):
+    """
+    Factory: returns a CallbackQueryHandler callback for the /report inline keyboard.
+
+    - CONFIRM_CALLBACK: broadcasts "Rotation in progress" to all users, then starts rotation.
+    - CANCEL_CALLBACK: replaces prompt with cancellation acknowledgement.
+    """
+    async def handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        query = update.callback_query
+        if not is_allowed(query.from_user.id, config):
+            await query.answer()
+            return
+
+        await query.answer()
+
+        if query.data == CONFIRM_CALLBACK:
+            await query.edit_message_text("Confirmed. Starting rotation...")
+
+            all_user_ids = list(config.telegram.allowed_user_ids) + [config.telegram.admin_user_id]
+            for user_id in all_user_ids:
+                try:
+                    await context.bot.send_message(
+                        chat_id=user_id,
+                        text="Rotation in progress. Expect 2\u20135 minutes.",
+                    )
+                except Exception as send_exc:
+                    logger.warning("Failed to send in-progress notice to user %s: %s", user_id, send_exc)
+
+            asyncio.create_task(_make_rotation_task(config, context))
+
+        elif query.data == CANCEL_CALLBACK:
+            await query.edit_message_text("Cancelled. No changes made.")
 
     return handler
 
@@ -161,6 +237,8 @@ def run_bot(config: Config) -> None:
     app.add_handler(CommandHandler("help", make_help_handler(config)))
     app.add_handler(CommandHandler("status", make_status_handler(config)))
     app.add_handler(CommandHandler("rotate", make_rotate_handler(config)))
+    app.add_handler(CommandHandler("report", make_report_handler(config)))
+    app.add_handler(CallbackQueryHandler(make_report_callback_handler(config)))
     app.add_handler(
         MessageHandler(filters.TEXT & ~filters.COMMAND, make_message_handler(config))
     )
