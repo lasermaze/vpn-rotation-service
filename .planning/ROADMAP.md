@@ -91,10 +91,11 @@ Plans:
   2. After the user confirms, all users receive a "rotation in progress" message
   3. When rotation completes, all registered users receive a completion notification (with new vless:// link)
   4. If the user cancels the confirmation, no rotation occurs
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-(Defined during plan-phase)
+- [ ] 05-01-PLAN.md — /report command + inline keyboard confirmation + in-progress broadcast (src/bot.py)
+- [ ] 05-02-PLAN.md — Unit tests for report handler and callback handler (tests/test_bot.py)
 
 ### Phase 6: Admin Controls
 **Goal**: Admin can inspect the current server, trigger manual rotation, manage the user allowlist, and receive automatic notifications on all rotation events and errors
@@ -122,5 +123,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 2. Bot Core | 1/1 | Complete | 2026-03-03 |
 | 3. Server Provisioning | 2/2 | Complete    | 2026-03-03 |
 | 4. DNS + Config Distribution | 2/2 | Complete   | 2026-03-03 |
-| 5. User Outage Reporting | TBD | Not started | - |
+| 5. User Outage Reporting | 0/2 | Not started | - |
 | 6. Admin Controls | TBD | Not started | - |
