@@ -772,14 +772,67 @@ def stage_deploy_control_server(config_data: dict) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Stage 8 — First VPN Rotation
+# ---------------------------------------------------------------------------
+
+async def _run_first_rotation(config_path: str) -> tuple:
+    """Provision first VPN server. Returns (vless_uri, new_ip)."""
+    from src.config import load_config
+    from src.rotation import rotate
+    from src.state import save_state
+    from src.vless import build_vless_uri
+    from src.dns import update_dns
+
+    config = load_config(config_path)
+    print("  Provisioning first VPN server (this takes 2-5 minutes)...")
+    new_state = await rotate(config, None)  # state=None → first slot in queue
+    save_state(new_state, config.state_file)
+    print(f"  VPN server provisioned: {new_state.current_ip}")
+
+    print("  Updating DNS...")
+    update_dns(config.cloudflare, new_state.current_ip)
+    print(f"  DNS updated: {config.cloudflare.record_name} → {new_state.current_ip}")
+
+    uri = build_vless_uri(config.vpn)
+    return uri, new_state.current_ip
+
+
+def stage_first_rotation(config_path: str) -> tuple:
+    """Run first VPN rotation inline. Returns (vless_uri, vpn_ip)."""
+    section("First VPN Rotation")
+
+    # Guard: asyncio.run() must not be called inside a running event loop
+    try:
+        asyncio.get_running_loop()
+        print("  WARNING: Running inside an existing event loop. Use 'python install.py' directly.")
+        return "", ""
+    except RuntimeError:
+        pass  # No running loop — safe to call asyncio.run()
+
+    print("  This will provision your first VPN server and generate your VLESS connection.")
+    print("  Estimated time: 3-6 minutes.")
+    if not confirm("Provision first VPN server now?"):
+        print("  Skipping. You can trigger rotation later via the Telegram bot (/rotate).")
+        return "", ""
+
+    try:
+        vless_uri, vpn_ip = asyncio.run(_run_first_rotation(config_path))
+        return vless_uri, vpn_ip
+    except Exception as exc:
+        print(f"  ERROR during first rotation: {exc}")
+        print("  You can trigger rotation later via the Telegram bot: send /rotate as admin.")
+        return "", ""
+
+
+# ---------------------------------------------------------------------------
 # Main entry point
 # ---------------------------------------------------------------------------
 
 def main() -> None:
     section("VPN Rotation Service — Installation")
-    print("  This script will guide you through setting up your VPN rotation service.")
-    print("  It will: check prerequisites, collect credentials, write config.yaml,")
-    print("  deploy the control server, and provision your first VPN instance.")
+    print("This script will guide you through setting up your VPN rotation service.")
+    print("It will: check prerequisites, collect credentials, write config.yaml,")
+    print("deploy the control server, and provision your first VPN instance.")
     print()
 
     prereqs = stage_prerequisites()
@@ -800,7 +853,27 @@ def main() -> None:
     }
 
     stage_review_and_write(config_data)
-    # Plan 02 will add: stage_deploy_control_server() and stage_first_rotation() here
+
+    config_path = str(pathlib.Path(__file__).parent / "config.yaml")
+
+    control_ip = stage_deploy_control_server(config_data)
+
+    vless_uri, vpn_ip = stage_first_rotation(config_path)
+
+    # Done
+    section("Installation Complete")
+    if control_ip:
+        print(f"  Control server: {control_ip}")
+        print(f"  The Telegram bot is running at {control_ip} as 'vpn-rotation' systemd service.")
+    if vless_uri:
+        print()
+        print("  Your VPN connection string (import into AmneziaVPN / v2rayNG / any Xray client):")
+        print()
+        print(f"  {vless_uri}")
+        print()
+    if not vless_uri:
+        print("  No VLESS URI generated — trigger first rotation via Telegram bot: /rotate")
+    print("  Setup complete. See README for next steps.")
 
 
 if __name__ == "__main__":
