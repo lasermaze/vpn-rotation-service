@@ -22,7 +22,7 @@
 
 ### Reporting
 
-- [x] **RPT-01**: User sends a specific command (e.g. `/rotate` or "не работает") to report an outage
+- [x] **RPT-01**: User sends a specific command (e.g. `/rotate` or "ne rabotaet") to report an outage
 - [x] **RPT-02**: Bot asks user to confirm before starting rotation
 - [x] **RPT-03**: Bot notifies user(s) that rotation is in progress
 - [x] **RPT-04**: Bot notifies all users when rotation completes
@@ -62,6 +62,34 @@
 - **ADAPT-02**: DigitalOcean adapter
 - **ADAPT-03**: OVH adapter
 - **ADAPT-04**: Research and add cost-optimized EU providers close to Russia (Contabo, Netcup, etc.)
+
+### Anti-Censorship
+
+- [x] **ANTI-01**: XHTTP transport replaces TCP in Xray server config
+- [x] **ANTI-02**: xtls-rprx-vision flow removed from server and client configs
+- [x] **ANTI-03**: Mux with padding added to Xray server config
+- [x] **ANTI-04**: Default port changed from 443 to 8443
+- [x] **ANTI-05**: TLS fragment added to freedom outbound
+- [x] **ANTI-06**: Xray-core install pinned to >= v26.3
+- [x] **ANTI-07**: VLESS URI updated for XHTTP transport (no flow, type=xhttp)
+
+### SNI Pool
+
+- [x] **SNI-01**: Config accepts reality_sni as a list of SNI domains
+- [x] **SNI-02**: Existing single-string reality_sni configs are backward compatible
+- [x] **SNI-03**: Each rotation randomly selects one SNI from the pool
+- [x] **SNI-04**: Chosen SNI persisted in state.json and used for VLESS URI
+- [x] **SNI-05**: All tests pass with SNI pool logic; new tests cover normalization, selection, persistence
+
+### Finalmask Fallback Transports
+
+- [ ] **FM-01**: Config schema accepts xdns_enabled, xdns_domain, xicmp_enabled, xicmp_id, mkcp_password with safe disabled defaults
+- [ ] **FM-02**: Xray server config includes VLESS+mKCP+XDNS inbound on port 53 when xdns_enabled
+- [ ] **FM-03**: Xray server config includes VLESS+mKCP+XICMP inbound when xicmp_enabled
+- [ ] **FM-04**: Server provisioning opens UDP/53 firewall for XDNS, allows ICMP and sets sysctl for XICMP
+- [ ] **FM-05**: XDNS NS/A DNS records created/updated via Cloudflare API after rotation
+- [ ] **FM-06**: Fallback VLESS URIs (kcp+finalmask format) generated and broadcast to users alongside primary URI
+- [ ] **FM-07**: Both transports disabled by default; existing configs and behavior unchanged
 
 ### Auto Health Monitoring
 
@@ -127,13 +155,27 @@ Updated during roadmap creation: 2026-03-02
 | ANTI-05 | Phase 9 | Complete (09-01) |
 | ANTI-06 | Phase 9 | Complete (09-01) |
 | ANTI-07 | Phase 9 | Complete |
+| SNI-01 | Phase 10 | Complete (10-01) |
+| SNI-02 | Phase 10 | Complete (10-01) |
+| SNI-03 | Phase 10 | Complete (10-01) |
+| SNI-04 | Phase 10 | Complete (10-01) |
+| SNI-05 | Phase 10 | Complete (10-02) |
+| FM-01 | Phase 11 | Pending |
+| FM-02 | Phase 11 | Pending |
+| FM-03 | Phase 11 | Pending |
+| FM-04 | Phase 11 | Pending |
+| FM-05 | Phase 11 | Pending |
+| FM-06 | Phase 11 | Pending |
+| FM-07 | Phase 11 | Pending |
 
 **Coverage:**
 - v1 requirements: 28 total
-- v2 anti-censorship requirements: 7 total (6 complete, 1 pending)
-- Mapped to phases: 35
+- v2 anti-censorship requirements: 7 total (7 complete)
+- v2 SNI pool requirements: 5 total (5 complete)
+- v2 finalmask fallback requirements: 7 total (0 complete)
+- Mapped to phases: 47
 - Unmapped: 0 (complete coverage)
 
 ---
 *Requirements defined: 2026-03-02*
-*Last updated: 2026-04-18 — ANTI-01 through ANTI-06 complete after Phase 9 plan 01 execution*
+*Last updated: 2026-04-18 — FM-01 through FM-07 added for Phase 11 finalmask fallback transports*

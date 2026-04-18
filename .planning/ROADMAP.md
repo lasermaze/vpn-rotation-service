@@ -149,6 +149,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 7. Interactive Installation Script | 3/3 | Complete   | 2026-03-04 |
 | 9. Transport Upgrade | 1/2 | In progress | - |
 | 10. SNI Pool | 2/2 | Complete    | 2026-04-18 |
+| 11. Finalmask Fallback Transports | 0/3 | Not started | - |
 
 ### Phase 8: Rotate servers without rotating client keys — keep stable keys per user but swap underlying server IPs
 
@@ -200,13 +201,31 @@ Plans:
 
 ### Phase 11: Finalmask fallback transports — XDNS and XICMP emergency tunneling when Reality is blocked
 
-**Goal:** [To be planned]
-**Requirements**: TBD
+**Goal**: XDNS (DNS tunneling) and XICMP (ICMP tunneling) are available as emergency fallback transports alongside the primary XHTTP+Reality inbound, with automatic DNS record management, firewall provisioning, and fallback VLESS URI delivery to users after each rotation
+**Requirements**: FM-01, FM-02, FM-03, FM-04, FM-05, FM-06, FM-07
 **Depends on:** Phase 10
-**Plans:** 0 plans
+**Plans:** 3 plans
+
+Requirements:
+- **FM-01**: Config schema accepts xdns_enabled, xdns_domain, xicmp_enabled, xicmp_id, mkcp_password with safe disabled defaults
+- **FM-02**: Xray server config includes VLESS+mKCP+XDNS inbound on port 53 when xdns_enabled
+- **FM-03**: Xray server config includes VLESS+mKCP+XICMP inbound when xicmp_enabled
+- **FM-04**: Server provisioning opens UDP/53 firewall for XDNS, allows ICMP and sets sysctl for XICMP
+- **FM-05**: XDNS NS/A DNS records created/updated via Cloudflare API after rotation
+- **FM-06**: Fallback VLESS URIs (kcp+finalmask format) generated and broadcast to users alongside primary URI
+- **FM-07**: Both transports disabled by default; existing configs and behavior unchanged
+
+**Success Criteria** (what must be TRUE):
+  1. When xdns_enabled=True with a valid xdns_domain, rotation produces a working 3-inbound Xray config (primary + XDNS + XICMP)
+  2. When both fallbacks are disabled, the system behaves identically to Phase 10
+  3. After rotation with XDNS enabled, the Cloudflare zone has correct NS and A records for the tunnel domain
+  4. After rotation, users receive fallback VLESS URIs with kcp transport and finalmask parameters for each enabled fallback
+  5. All existing tests pass unchanged; new tests cover all 7 requirements
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 11 to break down)
+- [ ] 11-01-PLAN.md — Config schema + Xray multi-inbound config builder + firewall/sysctl provisioning
+- [ ] 11-02-PLAN.md — XDNS DNS records + fallback VLESS URI builders + bot broadcast wiring + config.yaml.example
+- [ ] 11-03-PLAN.md — Test suite for config, multi-inbound, firewall, DNS records, fallback URIs, and bot broadcast
 
 ### Phase 12: Provider diversification — drop blocked Hetzner ranges, add obscure EU providers
 
