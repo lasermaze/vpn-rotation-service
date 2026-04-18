@@ -36,6 +36,12 @@ class VpnConfig(BaseModel):
     port: int = 8443
     transport: str = "xhttp"
     xray_min_version: str = "v26.3"
+    # Fallback transport fields (XDNS / XICMP emergency tunneling)
+    xdns_enabled: bool = False
+    xdns_domain: str = ""        # e.g., "t.silverglass.live"
+    xicmp_enabled: bool = False
+    xicmp_id: int = 0            # ICMP echo identifier, 0 = random
+    mkcp_password: str = ""      # mKCP AES-128-GCM encryption password
 
     @field_validator("uuid")
     @classmethod
@@ -50,6 +56,16 @@ class VpnConfig(BaseModel):
         if isinstance(v, str):
             return [v]
         return v
+
+    @model_validator(mode="after")
+    def validate_xdns_domain(self) -> "VpnConfig":
+        """XDNS requires a domain with NS records to function."""
+        if self.xdns_enabled and not self.xdns_domain:
+            raise ValueError(
+                "xdns_domain must be set when xdns_enabled is True "
+                "(XDNS requires a domain with NS records)"
+            )
+        return self
 
 
 class CloudflareConfig(BaseModel):
