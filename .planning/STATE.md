@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v26.3
 milestone_name: milestone
 status: unknown
-last_updated: "2026-04-18T23:07:46Z"
+last_updated: "2026-04-18T23:12:00Z"
 progress:
   total_phases: 12
-  completed_phases: 7
+  completed_phases: 8
   total_plans: 17
-  completed_plans: 16
+  completed_plans: 17
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 10 IN PROGRESS — SNI Pool and Xray Version Pinning (1 of 2 plans complete)
+**Current focus:** Phase 10 COMPLETE — SNI Pool and Xray Version Pinning (2 of 2 plans complete)
 
 ## Current Position
 
-Phase: 10 of 13 (SNI Pool and Xray Version Pinning) -- IN PROGRESS
-Plan: 1 of 2 in phase -- Plan 1 COMPLETE
-Status: Phase 10 plan 01 complete -- SNI pool support added to config/state/rotation/vless pipeline
-Last activity: 2026-04-18 -- Phase 10 plan 01 complete: reality_sni changed to List[str], random SNI selection per rotation, current_sni threaded through state and VLESS URI. Commits: f345604, 738ccb9.
+Phase: 10 of 13 (SNI Pool and Xray Version Pinning) -- COMPLETE
+Plan: 2 of 2 in phase -- Plan 2 COMPLETE
+Status: Phase 10 complete -- SNI pool production code and full test coverage
+Last activity: 2026-04-18 -- Phase 10 plan 02 complete: test suite updated for SNI pool signatures, 8 new tests, 64 total tests pass. Commit: 3f4e4d3.
 
-Progress: [█████████░] 94%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -61,6 +61,7 @@ Progress: [█████████░] 94%
 | Phase 09-transport-upgrade P01 | 7 min | 2 tasks | 3 files |
 | Phase 09 P02 | 2min | 2 tasks | 4 files |
 | Phase 10-sni-pool P01 | 2min | 2 tasks | 6 files |
+| Phase 10-sni-pool P02 | 2min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -116,6 +117,8 @@ Recent decisions affecting current work:
 - [Phase 10-01]: _build_xray_config takes explicit sni param instead of reading list -- keeps function deterministic and testable
 - [Phase 10-01]: _install_xray_sync receives chosen_sni to forward to config builder -- SNI selection happens once in rotate()
 - [Phase 10-01]: build_vless_uri falls back to first pool entry when current_sni is empty -- graceful default for pre-pool state
+- [Phase 10-02]: Fixture and mock SNI fields updated to list format to match plan 01 signature changes
+- [Phase 10-02]: Backward-compat tests verify single-string config normalizes and old state.json without current_sni defaults gracefully
 
 ### Roadmap Evolution
 
@@ -138,5 +141,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-04-18
-Stopped at: Completed 10-01-PLAN.md -- SNI pool support added. reality_sni changed to List[str] with backward-compat validator, random SNI selection per rotation, current_sni threaded through state/rotation/vless pipeline. Commits: f345604, 738ccb9.
+Stopped at: Completed 10-02-PLAN.md -- SNI pool test suite complete. 8 new tests added, all 64 tests pass. Phase 10 fully complete.
 Resume file: None
