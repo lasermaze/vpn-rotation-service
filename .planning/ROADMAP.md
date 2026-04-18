@@ -148,7 +148,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 6. Admin Controls | TBD | Not started | - |
 | 7. Interactive Installation Script | 3/3 | Complete   | 2026-03-04 |
 | 9. Transport Upgrade | 1/2 | In progress | - |
-| 10. SNI Pool | 0/2 | Not started | - |
+| 10. SNI Pool | 1/2 | In Progress|  |
 
 ### Phase 8: Rotate servers without rotating client keys — keep stable keys per user but swap underlying server IPs
 
@@ -185,7 +185,7 @@ Plans:
 **Goal**: Each rotation picks a random SNI from a configurable pool of verified domains, eliminating the fingerprinting signal and single point of failure of a static hardcoded SNI value
 **Requirements**: SNI-01, SNI-02, SNI-03, SNI-04, SNI-05
 **Depends on:** Phase 9
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 
 Requirements:
 - **SNI-01**: Config accepts reality_sni as a list of SNI domains

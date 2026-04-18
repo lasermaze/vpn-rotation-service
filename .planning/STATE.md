@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v26.3
 milestone_name: milestone
 status: unknown
-last_updated: "2026-04-18T22:56:38.913Z"
+last_updated: "2026-04-18T23:07:46Z"
 progress:
   total_phases: 12
   completed_phases: 7
-  total_plans: 15
-  completed_plans: 15
+  total_plans: 17
+  completed_plans: 16
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 9 COMPLETE — Transport Upgrade (2 of 2 plans complete)
+**Current focus:** Phase 10 IN PROGRESS — SNI Pool and Xray Version Pinning (1 of 2 plans complete)
 
 ## Current Position
 
-Phase: 9 of 13 (Transport Upgrade) -- COMPLETE
-Plan: 2 of 2 in phase — Plan 2 COMPLETE
-Status: Phase 9 complete — VLESS URI builder updated for XHTTP transport, all 56 tests pass
-Last activity: 2026-04-18 — Phase 9 plan 02 complete: src/vless.py updated for XHTTP (type=xhttp, no flow), all test suites updated for port 8443. Commits: 8d2844c, 5e94b30, bea33ce.
+Phase: 10 of 13 (SNI Pool and Xray Version Pinning) -- IN PROGRESS
+Plan: 1 of 2 in phase -- Plan 1 COMPLETE
+Status: Phase 10 plan 01 complete -- SNI pool support added to config/state/rotation/vless pipeline
+Last activity: 2026-04-18 -- Phase 10 plan 01 complete: reality_sni changed to List[str], random SNI selection per rotation, current_sni threaded through state and VLESS URI. Commits: f345604, 738ccb9.
 
-Progress: [██████████] 100%
+Progress: [█████████░] 94%
 
 ## Performance Metrics
 
@@ -60,6 +60,7 @@ Progress: [██████████] 100%
 | Phase 07-interactive-installation-script-with-guided-setup P03 | 2 | 1 tasks | 1 files |
 | Phase 09-transport-upgrade P01 | 7 min | 2 tasks | 3 files |
 | Phase 09 P02 | 2min | 2 tasks | 4 files |
+| Phase 10-sni-pool P01 | 2min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -112,6 +113,9 @@ Recent decisions affecting current work:
 - [Phase 09-01]: Xray version pinned via --version flag in install-release.sh to ensure XHTTP support
 - [Phase 09]: [Phase 09-02]: Removed flow=xtls-rprx-vision entirely from URI builder -- XHTTP transport does not use vision flow
 - [Phase 09]: [Phase 09-02]: Changed URI type param from tcp to xhttp to match server-side XHTTP transport
+- [Phase 10-01]: _build_xray_config takes explicit sni param instead of reading list -- keeps function deterministic and testable
+- [Phase 10-01]: _install_xray_sync receives chosen_sni to forward to config builder -- SNI selection happens once in rotate()
+- [Phase 10-01]: build_vless_uri falls back to first pool entry when current_sni is empty -- graceful default for pre-pool state
 
 ### Roadmap Evolution
 
@@ -134,5 +138,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-04-18
-Stopped at: Completed 09-02-PLAN.md -- Phase 9 complete. VLESS URI builder updated for XHTTP transport (type=xhttp, no flow), all test suites updated for port 8443. Commits: 8d2844c, 5e94b30, bea33ce.
+Stopped at: Completed 10-01-PLAN.md -- SNI pool support added. reality_sni changed to List[str] with backward-compat validator, random SNI selection per rotation, current_sni threaded through state/rotation/vless pipeline. Commits: f345604, 738ccb9.
 Resume file: None
