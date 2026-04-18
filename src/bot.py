@@ -17,8 +17,8 @@ from telegram.ext import (
 from src.config import Config
 from src.state import load_state, save_state
 from src.rotation import rotate
-from src.dns import update_dns
-from src.vless import build_vless_uri
+from src.dns import update_dns, update_xdns_records
+from src.vless import build_vless_uri, build_vless_xdns_uri, build_vless_xicmp_uri
 
 logger = logging.getLogger(__name__)
 
@@ -78,14 +78,37 @@ async def _make_rotation_task(config: Config, context: ContextTypes.DEFAULT_TYPE
             # DNS-01: Update Cloudflare A record to new server IP
             await asyncio.to_thread(update_dns, config.cloudflare, new_state.current_ip)
 
+            # XDNS: Create/update NS and A records for DNS tunnel subdomain
+            if config.vpn.xdns_enabled:
+                await asyncio.to_thread(
+                    update_xdns_records, config.cloudflare, config.vpn, new_state.current_ip
+                )
+
             # CFG-01, CFG-02: Build vless:// URI and broadcast to all registered users
             vless_uri = build_vless_uri(config.vpn, current_sni=new_state.current_sni)
-            all_user_ids = list(config.telegram.allowed_user_ids) + [config.telegram.admin_user_id]
+
+            # Build broadcast message with primary + fallback URIs
             message = (
                 f"Rotation complete. New server ready.\n\n"
-                f"Your new VPN connection:\n"
+                f"Primary connection (XHTTP+Reality):\n"
                 f"`{vless_uri}`"
             )
+
+            if config.vpn.xdns_enabled:
+                xdns_uri = build_vless_xdns_uri(config.vpn, new_state.current_ip)
+                message += (
+                    f"\n\nEmergency fallback (XDNS - slow but hard to block):\n"
+                    f"`{xdns_uri}`"
+                )
+
+            if config.vpn.xicmp_enabled:
+                xicmp_uri = build_vless_xicmp_uri(config.vpn, new_state.current_ip)
+                message += (
+                    f"\n\nEmergency fallback (XICMP - very slow, last resort):\n"
+                    f"`{xicmp_uri}`"
+                )
+
+            all_user_ids = list(config.telegram.allowed_user_ids) + [config.telegram.admin_user_id]
             for user_id in all_user_ids:
                 try:
                     await context.bot.send_message(chat_id=user_id, text=message, parse_mode="Markdown")

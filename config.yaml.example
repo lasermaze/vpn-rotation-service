@@ -59,3 +59,18 @@ vpn:
     - www.amazon.com
     - dl.google.com
     - www.cloudflare.com
+
+  # --- Fallback transports (optional, disabled by default) ---
+  # XDNS: DNS tunneling fallback. Requires domain ownership and NS record setup.
+  # Very slow (~1 Mbps) but virtually impossible to block without breaking DNS.
+  xdns_enabled: false
+  xdns_domain: ""              # e.g., "t.silverglass.live" — must have NS record pointing to server
+
+  # XICMP: ICMP tunneling fallback. Requires root on both client and server.
+  # Extremely slow (~0.1 Mbps). Use only when all other transports are blocked.
+  xicmp_enabled: false
+  xicmp_id: 0                  # ICMP Echo identifier (0 = random)
+
+  # mKCP encryption password for fallback transports (optional).
+  # XDNS/XICMP cannot use Reality encryption — this adds AES-128-GCM to mKCP layer.
+  mkcp_password: ""
