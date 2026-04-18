@@ -1,0 +1,56 @@
+cloudflare:
+  api_key: YOUR_CLOUDFLARE_API_TOKEN        # Cloudflare API token with Zone DNS Edit permission
+  zone_id: YOUR_CLOUDFLARE_ZONE_ID          # Zone ID from Cloudflare dashboard → Overview
+  record_name: your-domain.com              # Domain whose A record the bot will update on rotation
+
+providers:
+  hetzner:
+    api_key: YOUR_HETZNER_API_TOKEN           # Hetzner Cloud project API token (Read & Write)
+    enabled: true
+    image: ubuntu-24.04
+    locations:
+      - id: fsn1
+        name: Falkenstein
+        server_type: cx23
+      - id: hel1
+        name: Helsinki
+        server_type: cx23
+    ssh_key_name: your-ssh-key # Name of SSH key registered in your Hetzner project
+
+  vultr:
+    api_key: YOUR_VULTR_API_KEY             # Vultr API key — must not have IP restrictions
+    enabled: true
+    image: '1743'                           # OS image ID: 1743 = Ubuntu 24.04 LTS
+    locations:
+      - id: ams
+        name: Amsterdam
+        server_type: vc2-1c-1gb
+      - id: fra
+        name: Frankfurt
+        server_type: vc2-1c-1gb
+    ssh_key_name: YOUR_VULTR_SSH_KEY_UUID   # SSH key UUID from Vultr → Account → SSH Keys
+
+rotation_queue:                             # Ordered list of provider:location slots to cycle through.
+  - vultr:ams
+  - vultr:fra
+  - hetzner:fsn1
+  - hetzner:hel1
+
+state_file: state.json                     # Path where current server state is persisted
+
+telegram:
+  bot_token: "YOUR_TELEGRAM_BOT_TOKEN"
+  admin_user_id: 123456789
+  allowed_user_ids:
+    - 123456789
+
+vpn:
+  domain: your-domain.com
+  port: 8443
+  transport: xhttp
+  xray_min_version: v26.3
+  uuid: "YOUR_VLESS_UUID"
+  reality_private_key: "YOUR_REALITY_PRIVATE_KEY"
+  reality_public_key: "YOUR_REALITY_PUBLIC_KEY"
+  reality_short_id: "YOUR_REALITY_SHORT_ID"
+  reality_sni: www.microsoft.com

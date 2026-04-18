@@ -5,6 +5,10 @@ __pycache__/
 .env
 .DS_Store
 
+# Config contains real API keys and VPN secrets
+config.yaml
+keys.txt
+
 # Runtime state — contains live server IDs and IPs
 state.json
 
