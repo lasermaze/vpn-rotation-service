@@ -440,3 +440,34 @@ async def test_install_xray_sync_xicmp_firewall_and_sysctl():
             f"Expected sysctl command in commands: {ssh_commands}"
         assert any("99-xicmp.conf" in cmd for cmd in ssh_commands), \
             f"Expected sysctl persist in commands: {ssh_commands}"
+
+
+@pytest.mark.asyncio
+async def test_install_xray_sync_no_fallbacks_no_extra_commands():
+    """With both fallbacks disabled, no 'ufw allow 53/udp' or iptables icmp commands are issued."""
+    config = make_config_mock(xdns_enabled=False, xicmp_enabled=False)
+    with patch("src.rotation.paramiko") as mock_paramiko:
+        mock_ssh = MagicMock()
+        mock_paramiko.SSHClient.return_value = mock_ssh
+        mock_paramiko.AutoAddPolicy.return_value = MagicMock()
+        mock_stdout = MagicMock()
+        mock_stdout.channel.recv_exit_status.return_value = 0
+        mock_stdout.read.return_value = b""
+        mock_stderr = MagicMock()
+        mock_stderr.read.return_value = b""
+        mock_ssh.exec_command.return_value = (None, mock_stdout, mock_stderr)
+        mock_sftp = MagicMock()
+        mock_ssh.open_sftp.return_value = mock_sftp
+        mock_sftp.open.return_value.__enter__ = MagicMock()
+        mock_sftp.open.return_value.__exit__ = MagicMock()
+
+        from src.rotation import _install_xray_sync
+        _install_xray_sync("1.2.3.4", config, "www.example.com")
+
+        ssh_commands = [call[0][0] for call in mock_ssh.exec_command.call_args_list]
+        assert not any("ufw allow 53/udp" in cmd for cmd in ssh_commands), \
+            f"Unexpected 'ufw allow 53/udp' in commands: {ssh_commands}"
+        assert not any("iptables" in cmd and "icmp" in cmd for cmd in ssh_commands), \
+            f"Unexpected iptables icmp rule in commands: {ssh_commands}"
+        assert not any("99-xicmp.conf" in cmd for cmd in ssh_commands), \
+            f"Unexpected sysctl persist in commands: {ssh_commands}"
