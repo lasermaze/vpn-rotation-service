@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v26.3
 milestone_name: milestone
-status: unknown
-last_updated: "2026-04-18T23:16:38.191Z"
+status: in-progress
+last_updated: "2026-04-18T23:43:02Z"
 progress:
   total_phases: 12
   completed_phases: 8
-  total_plans: 17
-  completed_plans: 17
+  total_plans: 20
+  completed_plans: 18
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 10 COMPLETE — SNI Pool and Xray Version Pinning (2 of 2 plans complete)
+**Current focus:** Phase 11 IN PROGRESS — Finalmask Fallback Transports (1 of 3 plans complete)
 
 ## Current Position
 
-Phase: 10 of 13 (SNI Pool and Xray Version Pinning) -- COMPLETE
-Plan: 2 of 2 in phase -- Plan 2 COMPLETE
-Status: Phase 10 complete -- SNI pool production code and full test coverage
-Last activity: 2026-04-18 -- Phase 10 plan 02 complete: test suite updated for SNI pool signatures, 8 new tests, 64 total tests pass. Commit: 3f4e4d3.
+Phase: 11 of 13 (Finalmask Fallback Transports) -- IN PROGRESS
+Plan: 1 of 3 in phase -- Plan 1 COMPLETE
+Status: Phase 11 plan 01 complete -- fallback transport config fields and multi-inbound builder
+Last activity: 2026-04-18 -- Phase 11 plan 01 complete: VpnConfig extended with XDNS/XICMP fallback fields, multi-inbound Xray config builder, firewall/sysctl provisioning. 18 new tests, 82 total. Commits: d9ab21d..3b12698.
 
-Progress: [██████████] 100%
+Progress: [█████████░] 90%
 
 ## Performance Metrics
 
@@ -62,6 +62,7 @@ Progress: [██████████] 100%
 | Phase 09 P02 | 2min | 2 tasks | 4 files |
 | Phase 10-sni-pool P01 | 2min | 2 tasks | 6 files |
 | Phase 10-sni-pool P02 | 2min | 2 tasks | 3 files |
+| Phase 11-finalmask P01 | 6min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -119,6 +120,11 @@ Recent decisions affecting current work:
 - [Phase 10-01]: build_vless_uri falls back to first pool entry when current_sni is empty -- graceful default for pre-pool state
 - [Phase 10-02]: Fixture and mock SNI fields updated to list format to match plan 01 signature changes
 - [Phase 10-02]: Backward-compat tests verify single-string config normalizes and old state.json without current_sni defaults gracefully
+- [Phase 11-01]: Fallback inbounds share same UUID as primary -- single client identity across transports
+- [Phase 11-01]: Sniffing settings shared across all inbounds for consistent traffic detection
+- [Phase 11-01]: mkcp-aes128gcm placed after xdns/xicmp in finalmask udp array (outermost first)
+- [Phase 11-01]: XICMP sysctl persisted to /etc/sysctl.d/99-xicmp.conf for reboot survival
+- [Phase 11-01]: Primary inbound has no tag field (unchanged) -- only fallback inbounds are tagged
 
 ### Roadmap Evolution
 
@@ -141,5 +147,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-04-18
-Stopped at: Completed 10-02-PLAN.md -- SNI pool test suite complete. 8 new tests added, all 64 tests pass. Phase 10 fully complete.
+Stopped at: Completed 11-01-PLAN.md -- Fallback transport config fields and multi-inbound builder. 18 new tests, 82 total pass. Phase 11 plan 1 of 3 complete.
 Resume file: None

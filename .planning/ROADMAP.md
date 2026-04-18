@@ -149,7 +149,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 7. Interactive Installation Script | 3/3 | Complete   | 2026-03-04 |
 | 9. Transport Upgrade | 1/2 | In progress | - |
 | 10. SNI Pool | 2/2 | Complete    | 2026-04-18 |
-| 11. Finalmask Fallback Transports | 0/3 | Not started | - |
+| 11. Finalmask Fallback Transports | 1/3 | In Progress|  |
 
 ### Phase 8: Rotate servers without rotating client keys — keep stable keys per user but swap underlying server IPs
 
@@ -204,7 +204,7 @@ Plans:
 **Goal**: XDNS (DNS tunneling) and XICMP (ICMP tunneling) are available as emergency fallback transports alongside the primary XHTTP+Reality inbound, with automatic DNS record management, firewall provisioning, and fallback VLESS URI delivery to users after each rotation
 **Requirements**: FM-01, FM-02, FM-03, FM-04, FM-05, FM-06, FM-07
 **Depends on:** Phase 10
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 
 Requirements:
 - **FM-01**: Config schema accepts xdns_enabled, xdns_domain, xicmp_enabled, xicmp_id, mkcp_password with safe disabled defaults
