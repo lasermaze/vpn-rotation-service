@@ -19,6 +19,7 @@ def make_state(index=0):
         current_provider="hetzner",
         current_location="hel1",
         current_ip="1.2.3.4",
+        current_sni="www.example.com",
     )
 
 
@@ -62,7 +63,7 @@ def make_config_mock(rotation_queue=None):
     config.vpn.uuid = "test-uuid"
     config.vpn.reality_private_key = "priv"
     config.vpn.reality_short_id = "shortid"
-    config.vpn.reality_sni = "www.example.com"
+    config.vpn.reality_sni = ["www.example.com", "www.apple.com"]
     config.vpn.transport = "xhttp"
     config.vpn.xray_min_version = "v26.3"
     # Provider config
@@ -179,3 +180,65 @@ async def test_rotate_returns_new_state_with_server_id():
     assert new_state.current_server_id == "99"
     assert new_state.current_ip == "5.6.7.8"
     assert new_state.current_provider == "hetzner"
+
+
+# --- SNI pool tests -----------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_rotate_state_has_current_sni():
+    """After rotate(), new_state.current_sni is set to a value from the SNI pool."""
+    config = make_config_mock()
+    with (
+        patch("src.rotation.get_adapter") as mock_get_adapter,
+        patch("src.rotation._install_xray_sync"),
+        patch("src.rotation._verify_vless", new_callable=AsyncMock),
+    ):
+        instance = MagicMock()
+        instance.create_server.return_value = FAKE_SERVER
+        mock_get_adapter.return_value = instance
+        from src.rotation import rotate
+        new_state = await rotate(config, None)
+    assert new_state.current_sni != ""
+    assert new_state.current_sni in config.vpn.reality_sni
+
+
+@pytest.mark.asyncio
+async def test_build_xray_config_uses_provided_sni():
+    """_build_xray_config uses the explicit sni parameter in dest and serverNames."""
+    from src.rotation import _build_xray_config
+    vpn_config = make_config_mock().vpn
+    xray = _build_xray_config(vpn_config, "www.apple.com")
+    reality = xray["inbounds"][0]["streamSettings"]["realitySettings"]
+    assert reality["dest"] == "www.apple.com:443"
+    assert reality["serverNames"] == ["www.apple.com"]
+
+
+def test_state_current_sni_roundtrip(tmp_path):
+    """RotationState with current_sni survives save_state/load_state."""
+    state_file = str(tmp_path / "state.json")
+    s = RotationState(
+        queue_index=0,
+        current_server_id="42",
+        current_provider="hetzner",
+        current_location="hel1",
+        current_ip="1.2.3.4",
+        current_sni="www.apple.com",
+    )
+    save_state(s, state_file)
+    loaded = load_state(state_file)
+    assert loaded.current_sni == "www.apple.com"
+
+
+def test_load_state_missing_current_sni_defaults(tmp_path):
+    """State JSON without current_sni field loads with current_sni == '' (backward compat)."""
+    state_file = tmp_path / "state.json"
+    state_file.write_text(json.dumps({
+        "queue_index": 0,
+        "current_server_id": "42",
+        "current_provider": "hetzner",
+        "current_location": "hel1",
+        "current_ip": "1.2.3.4",
+    }))
+    loaded = load_state(str(state_file))
+    assert loaded.current_sni == ""

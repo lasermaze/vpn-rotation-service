@@ -15,7 +15,7 @@ def make_vpn_config():
     vpn_config.port = 8443
     vpn_config.reality_public_key = "pubkey123"
     vpn_config.reality_short_id = "abcd1234"
-    vpn_config.reality_sni = "www.microsoft.com"
+    vpn_config.reality_sni = ["www.microsoft.com", "www.apple.com"]
     return vpn_config
 
 
@@ -29,7 +29,7 @@ def test_build_vless_uri_starts_with_correct_prefix():
 def test_build_vless_uri_contains_required_query_params():
     """build_vless_uri includes security=reality, pbk=, sid=, sni=, type=xhttp, no flow."""
     vpn_config = make_vpn_config()
-    uri = build_vless_uri(vpn_config)
+    uri = build_vless_uri(vpn_config, current_sni="www.microsoft.com")
 
     # Split off the fragment (#tag) before parsing query
     base_and_query = uri.split("#")[0]
@@ -79,3 +79,37 @@ def test_build_vless_uri_returns_string():
     vpn_config = make_vpn_config()
     uri = build_vless_uri(vpn_config)
     assert isinstance(uri, str)
+
+
+# --- SNI pool tests -----------------------------------------------------------
+
+
+def test_build_vless_uri_uses_current_sni_param():
+    """When current_sni is provided, URI sni= uses that value, not the first pool entry."""
+    vpn_config = make_vpn_config()
+    uri = build_vless_uri(vpn_config, current_sni="www.apple.com")
+
+    base_and_query = uri.split("#")[0]
+    query_string = base_and_query.split("?", 1)[1]
+    params = dict(urllib.parse.parse_qsl(query_string))
+
+    assert params.get("sni") == "www.apple.com"
+
+
+def test_build_vless_uri_fallback_to_first_sni():
+    """When current_sni is empty or not provided, URI sni= falls back to reality_sni[0]."""
+    vpn_config = make_vpn_config()
+
+    # No current_sni argument (defaults to empty string)
+    uri = build_vless_uri(vpn_config)
+    base_and_query = uri.split("#")[0]
+    query_string = base_and_query.split("?", 1)[1]
+    params = dict(urllib.parse.parse_qsl(query_string))
+    assert params.get("sni") == "www.microsoft.com"
+
+    # Explicitly empty string
+    uri2 = build_vless_uri(vpn_config, current_sni="")
+    base_and_query2 = uri2.split("#")[0]
+    query_string2 = base_and_query2.split("?", 1)[1]
+    params2 = dict(urllib.parse.parse_qsl(query_string2))
+    assert params2.get("sni") == "www.microsoft.com"

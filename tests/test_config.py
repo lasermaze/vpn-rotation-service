@@ -33,7 +33,7 @@ def valid_config_dict():
             "uuid": "<your-vless-uuid>",
             "reality_private_key": "<your-reality-private-key>",
             "reality_short_id": "<your-reality-short-id>",
-            "reality_sni": "www.microsoft.com",
+            "reality_sni": ["www.microsoft.com", "www.apple.com"],
             "domain": "your-domain.com",
             "port": 8443,
             "transport": "xhttp",
@@ -158,3 +158,29 @@ def test_file_not_found():
     """FileNotFoundError raised for a nonexistent path."""
     with pytest.raises(FileNotFoundError):
         load_config("/nonexistent/path/to/config.yaml")
+
+
+# --- SNI pool tests -----------------------------------------------------------
+
+
+def test_reality_sni_list_config(tmp_path, valid_config_dict):
+    """Config with reality_sni as a list of 3 strings loads correctly."""
+    valid_config_dict["vpn"]["reality_sni"] = [
+        "www.microsoft.com",
+        "www.apple.com",
+        "www.google.com",
+    ]
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    config = load_config(str(p))
+    assert isinstance(config.vpn.reality_sni, list)
+    assert len(config.vpn.reality_sni) == 3
+
+
+def test_reality_sni_single_string_backward_compat(tmp_path, valid_config_dict):
+    """Config with reality_sni as a single string normalizes to a one-element list."""
+    valid_config_dict["vpn"]["reality_sni"] = "www.microsoft.com"
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    config = load_config(str(p))
+    assert config.vpn.reality_sni == ["www.microsoft.com"]
