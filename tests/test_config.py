@@ -35,7 +35,9 @@ def valid_config_dict():
             "reality_short_id": "<your-reality-short-id>",
             "reality_sni": "www.microsoft.com",
             "domain": "your-domain.com",
-            "port": 443,
+            "port": 8443,
+            "transport": "xhttp",
+            "xray_min_version": "v26.3",
         },
         "cloudflare": {
             "api_key": "test-cf-key-xyz789",

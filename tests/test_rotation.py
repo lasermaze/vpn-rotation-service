@@ -58,11 +58,13 @@ def make_config_mock(rotation_queue=None):
     config = MagicMock()
     config.rotation_queue = rotation_queue or ["hetzner:hel1", "hetzner:fsn1"]
     config.state_file = "state.json"
-    config.vpn.port = 443
+    config.vpn.port = 8443
     config.vpn.uuid = "test-uuid"
     config.vpn.reality_private_key = "priv"
     config.vpn.reality_short_id = "shortid"
     config.vpn.reality_sni = "www.example.com"
+    config.vpn.transport = "xhttp"
+    config.vpn.xray_min_version = "v26.3"
     # Provider config
     loc1 = MagicMock()
     loc1.id = "hel1"
