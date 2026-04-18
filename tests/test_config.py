@@ -184,3 +184,83 @@ def test_reality_sni_single_string_backward_compat(tmp_path, valid_config_dict):
     p.write_text(yaml.dump(valid_config_dict))
     config = load_config(str(p))
     assert config.vpn.reality_sni == ["www.microsoft.com"]
+
+
+# --- Fallback transport field tests -------------------------------------------
+
+
+def test_fallback_fields_default_disabled(config_file):
+    """VpnConfig without fallback fields loads with all fallbacks disabled."""
+    config = load_config(str(config_file))
+    assert config.vpn.xdns_enabled is False
+    assert config.vpn.xdns_domain == ""
+    assert config.vpn.xicmp_enabled is False
+    assert config.vpn.xicmp_id == 0
+    assert config.vpn.mkcp_password == ""
+
+
+def test_xdns_enabled_with_domain(tmp_path, valid_config_dict):
+    """VpnConfig with xdns_enabled=True and xdns_domain set loads without error."""
+    valid_config_dict["vpn"]["xdns_enabled"] = True
+    valid_config_dict["vpn"]["xdns_domain"] = "t.silverglass.live"
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    config = load_config(str(p))
+    assert config.vpn.xdns_enabled is True
+    assert config.vpn.xdns_domain == "t.silverglass.live"
+
+
+def test_xdns_enabled_without_domain_raises(tmp_path, valid_config_dict):
+    """VpnConfig with xdns_enabled=True but xdns_domain empty raises ValueError."""
+    valid_config_dict["vpn"]["xdns_enabled"] = True
+    valid_config_dict["vpn"]["xdns_domain"] = ""
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    with pytest.raises(ValueError, match="xdns_domain"):
+        load_config(str(p))
+
+
+def test_xdns_disabled_without_domain_ok(tmp_path, valid_config_dict):
+    """VpnConfig with xdns_enabled=False and xdns_domain empty loads fine."""
+    valid_config_dict["vpn"]["xdns_enabled"] = False
+    valid_config_dict["vpn"]["xdns_domain"] = ""
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    config = load_config(str(p))
+    assert config.vpn.xdns_enabled is False
+
+
+def test_xicmp_enabled_no_extra_validation(tmp_path, valid_config_dict):
+    """VpnConfig with xicmp_enabled=True loads without needing xicmp_id."""
+    valid_config_dict["vpn"]["xicmp_enabled"] = True
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    config = load_config(str(p))
+    assert config.vpn.xicmp_enabled is True
+    assert config.vpn.xicmp_id == 0  # default
+
+
+def test_mkcp_password_optional(tmp_path, valid_config_dict):
+    """VpnConfig with mkcp_password set loads correctly."""
+    valid_config_dict["vpn"]["mkcp_password"] = "my-secret"
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    config = load_config(str(p))
+    assert config.vpn.mkcp_password == "my-secret"
+
+
+def test_all_fallback_fields_set(tmp_path, valid_config_dict):
+    """VpnConfig with all fallback fields set loads correctly."""
+    valid_config_dict["vpn"]["xdns_enabled"] = True
+    valid_config_dict["vpn"]["xdns_domain"] = "t.example.com"
+    valid_config_dict["vpn"]["xicmp_enabled"] = True
+    valid_config_dict["vpn"]["xicmp_id"] = 1234
+    valid_config_dict["vpn"]["mkcp_password"] = "secret"
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.dump(valid_config_dict))
+    config = load_config(str(p))
+    assert config.vpn.xdns_enabled is True
+    assert config.vpn.xdns_domain == "t.example.com"
+    assert config.vpn.xicmp_enabled is True
+    assert config.vpn.xicmp_id == 1234
+    assert config.vpn.mkcp_password == "secret"
