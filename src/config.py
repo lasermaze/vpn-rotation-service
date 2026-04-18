@@ -33,7 +33,9 @@ class VpnConfig(BaseModel):
     reality_short_id: str
     reality_sni: str
     domain: str
-    port: int = 443
+    port: int = 8443
+    transport: str = "xhttp"
+    xray_min_version: str = "v26.3"
 
     @field_validator("uuid")
     @classmethod
