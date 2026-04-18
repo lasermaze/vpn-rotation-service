@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 def _build_xray_config(vpn_config) -> dict:
-    """Build Xray VLESS+Reality config dict from VpnConfig fields."""
+    """Build Xray VLESS+XHTTP+Reality config dict from VpnConfig fields."""
     return {
         "log": {
             "loglevel": "info"
@@ -30,14 +30,17 @@ def _build_xray_config(vpn_config) -> dict:
                 "settings": {
                     "clients": [
                         {
-                            "id": vpn_config.uuid,
-                            "flow": "xtls-rprx-vision"
+                            "id": vpn_config.uuid
                         }
                     ],
-                    "decryption": "none"
+                    "decryption": "none",
+                    "mux": {
+                        "enabled": True,
+                        "padding": True
+                    }
                 },
                 "streamSettings": {
-                    "network": "tcp",
+                    "network": "xhttp",
                     "security": "reality",
                     "realitySettings": {
                         "show": False,
@@ -46,6 +49,9 @@ def _build_xray_config(vpn_config) -> dict:
                         "serverNames": [vpn_config.reality_sni],
                         "privateKey": vpn_config.reality_private_key,
                         "shortIds": [vpn_config.reality_short_id]
+                    },
+                    "xhttpSettings": {
+                        "mode": "auto"
                     }
                 },
                 "sniffing": {
@@ -57,7 +63,14 @@ def _build_xray_config(vpn_config) -> dict:
         "outbounds": [
             {
                 "protocol": "freedom",
-                "tag": "direct"
+                "tag": "direct",
+                "settings": {
+                    "fragment": {
+                        "packets": "tlshello",
+                        "length": "100-200",
+                        "interval": "10-20"
+                    }
+                }
             },
             {
                 "protocol": "blackhole",
@@ -115,11 +128,11 @@ def _install_xray_sync(ip: str, config: Config) -> None:
         logger.info("[%s] Installing curl and unzip ...", ip)
         _ssh_exec(ssh, "apt-get update -qq && apt-get install -y -qq curl unzip")
 
-        # Step 2: Install Xray via official install script
-        logger.info("[%s] Installing Xray ...", ip)
+        # Step 2: Install Xray via official install script (pinned version)
+        logger.info("[%s] Installing Xray %s ...", ip, config.vpn.xray_min_version)
         _ssh_exec(
             ssh,
-            'bash -c "$(curl -sL https://github.com/XTLS/Xray-install/raw/main/install-release.sh)" @ install'
+            f'bash -c "$(curl -sL https://github.com/XTLS/Xray-install/raw/main/install-release.sh)" @ install --version {config.vpn.xray_min_version}'
         )
 
         # Step 3: Write Xray config via SFTP
