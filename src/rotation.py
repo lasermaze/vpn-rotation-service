@@ -19,48 +19,142 @@ logger = logging.getLogger(__name__)
 
 
 def _build_xray_config(vpn_config, sni: str) -> dict:
-    """Build Xray VLESS+XHTTP+Reality config dict from VpnConfig fields."""
+    """Build Xray VLESS+XHTTP+Reality config dict from VpnConfig fields.
+
+    Returns a multi-inbound config when fallback transports (XDNS/XICMP) are enabled.
+    The primary inbound is always XHTTP+Reality. Fallback inbounds use mKCP with
+    finalmask for emergency tunneling when Reality-based transport is blocked.
+    """
+    sniffing = {
+        "enabled": True,
+        "destOverride": ["http", "tls"]
+    }
+
+    # Primary inbound: XHTTP+Reality
+    primary_inbound = {
+        "port": vpn_config.port,
+        "protocol": "vless",
+        "settings": {
+            "clients": [
+                {
+                    "id": vpn_config.uuid
+                }
+            ],
+            "decryption": "none",
+            "mux": {
+                "enabled": True,
+                "padding": True
+            }
+        },
+        "streamSettings": {
+            "network": "xhttp",
+            "security": "reality",
+            "realitySettings": {
+                "show": False,
+                "dest": f"{sni}:443",
+                "xver": 0,
+                "serverNames": [sni],
+                "privateKey": vpn_config.reality_private_key,
+                "shortIds": [vpn_config.reality_short_id]
+            },
+            "xhttpSettings": {
+                "mode": "auto"
+            }
+        },
+        "sniffing": sniffing
+    }
+
+    inbounds = [primary_inbound]
+
+    # XDNS fallback inbound: VLESS+mKCP over DNS tunneling (port 53)
+    if vpn_config.xdns_enabled:
+        xdns_udp = [
+            {
+                "type": "xdns",
+                "settings": {
+                    "domains": [vpn_config.xdns_domain]
+                }
+            }
+        ]
+        if vpn_config.mkcp_password:
+            xdns_udp.append({
+                "type": "mkcp-aes128gcm",
+                "settings": {
+                    "password": vpn_config.mkcp_password
+                }
+            })
+        inbounds.append({
+            "tag": "vless-xdns",
+            "listen": "0.0.0.0",
+            "port": 53,
+            "protocol": "vless",
+            "settings": {
+                "clients": [{"id": vpn_config.uuid}],
+                "decryption": "none"
+            },
+            "sniffing": sniffing,
+            "streamSettings": {
+                "network": "kcp",
+                "kcpSettings": {
+                    "mtu": 900,
+                    "tti": 50,
+                    "uplinkCapacity": 5,
+                    "downlinkCapacity": 100,
+                    "congestion": True
+                },
+                "finalmask": {
+                    "udp": xdns_udp
+                }
+            }
+        })
+
+    # XICMP fallback inbound: VLESS+mKCP over ICMP tunneling
+    if vpn_config.xicmp_enabled:
+        xicmp_udp = [
+            {
+                "type": "xicmp",
+                "settings": {
+                    "id": vpn_config.xicmp_id
+                }
+            }
+        ]
+        if vpn_config.mkcp_password:
+            xicmp_udp.append({
+                "type": "mkcp-aes128gcm",
+                "settings": {
+                    "password": vpn_config.mkcp_password
+                }
+            })
+        inbounds.append({
+            "tag": "vless-xicmp",
+            "listen": "0.0.0.0",
+            "port": 1,
+            "protocol": "vless",
+            "settings": {
+                "clients": [{"id": vpn_config.uuid}],
+                "decryption": "none"
+            },
+            "sniffing": sniffing,
+            "streamSettings": {
+                "network": "kcp",
+                "kcpSettings": {
+                    "mtu": 1350,
+                    "tti": 50,
+                    "uplinkCapacity": 5,
+                    "downlinkCapacity": 100,
+                    "congestion": True
+                },
+                "finalmask": {
+                    "udp": xicmp_udp
+                }
+            }
+        })
+
     return {
         "log": {
             "loglevel": "info"
         },
-        "inbounds": [
-            {
-                "port": vpn_config.port,
-                "protocol": "vless",
-                "settings": {
-                    "clients": [
-                        {
-                            "id": vpn_config.uuid
-                        }
-                    ],
-                    "decryption": "none",
-                    "mux": {
-                        "enabled": True,
-                        "padding": True
-                    }
-                },
-                "streamSettings": {
-                    "network": "xhttp",
-                    "security": "reality",
-                    "realitySettings": {
-                        "show": False,
-                        "dest": f"{sni}:443",
-                        "xver": 0,
-                        "serverNames": [sni],
-                        "privateKey": vpn_config.reality_private_key,
-                        "shortIds": [vpn_config.reality_short_id]
-                    },
-                    "xhttpSettings": {
-                        "mode": "auto"
-                    }
-                },
-                "sniffing": {
-                    "enabled": True,
-                    "destOverride": ["http", "tls"]
-                }
-            }
-        ],
+        "inbounds": inbounds,
         "outbounds": [
             {
                 "protocol": "freedom",
@@ -156,6 +250,20 @@ def _install_xray_sync(ip: str, config: Config, chosen_sni: str) -> None:
         # Step 4: Open VPN port in firewall and enable Xray
         logger.info("[%s] Opening port %d in firewall ...", ip, config.vpn.port)
         _ssh_exec(ssh, f"ufw allow {config.vpn.port}/tcp && ufw --force enable")
+
+        # Step 4b: Fallback transport firewall/sysctl rules
+        if config.vpn.xdns_enabled:
+            logger.info("[%s] Opening UDP/53 for XDNS fallback ...", ip)
+            _ssh_exec(ssh, "ufw allow 53/udp")
+
+        if config.vpn.xicmp_enabled:
+            logger.info("[%s] Configuring ICMP rules for XICMP fallback ...", ip)
+            _ssh_exec(ssh, "iptables -A INPUT -p icmp -j ACCEPT")
+            _ssh_exec(ssh, "sysctl -w net.ipv4.icmp_echo_ignore_all=1")
+            _ssh_exec(
+                ssh,
+                'echo "net.ipv4.icmp_echo_ignore_all = 1" > /etc/sysctl.d/99-xicmp.conf'
+            )
 
         # Step 5: Enable and restart Xray
         logger.info("[%s] Enabling and restarting Xray service ...", ip)

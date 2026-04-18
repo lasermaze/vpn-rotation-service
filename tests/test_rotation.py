@@ -307,7 +307,7 @@ def test_build_xray_config_both_fallbacks():
     )
     xray = _build_xray_config(config.vpn, "www.example.com")
     assert len(xray["inbounds"]) == 3
-    tags = [ib["tag"] for ib in xray["inbounds"]]
+    tags = [ib.get("tag") for ib in xray["inbounds"] if "tag" in ib]
     assert "vless-xdns" in tags
     assert "vless-xicmp" in tags
 
