@@ -27,11 +27,10 @@ def build_vless_uri(vpn_config: VpnConfig) -> str:
     query = urllib.parse.urlencode(
         {
             "security": "reality",
-            "flow": "xtls-rprx-vision",
             "pbk": vpn_config.reality_public_key,
             "sid": vpn_config.reality_short_id,
             "sni": vpn_config.reality_sni,
-            "type": "tcp",
+            "type": "xhttp",
             "fp": "chrome",
         }
     )
