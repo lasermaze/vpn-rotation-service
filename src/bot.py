@@ -79,7 +79,7 @@ async def _make_rotation_task(config: Config, context: ContextTypes.DEFAULT_TYPE
             await asyncio.to_thread(update_dns, config.cloudflare, new_state.current_ip)
 
             # CFG-01, CFG-02: Build vless:// URI and broadcast to all registered users
-            vless_uri = build_vless_uri(config.vpn)
+            vless_uri = build_vless_uri(config.vpn, current_sni=new_state.current_sni)
             all_user_ids = list(config.telegram.allowed_user_ids) + [config.telegram.admin_user_id]
             message = (
                 f"Rotation complete. New server ready.\n\n"

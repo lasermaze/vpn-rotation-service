@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import random
 import time
 from datetime import datetime
 from typing import Optional
@@ -17,7 +18,7 @@ from src.state import RotationState
 logger = logging.getLogger(__name__)
 
 
-def _build_xray_config(vpn_config) -> dict:
+def _build_xray_config(vpn_config, sni: str) -> dict:
     """Build Xray VLESS+XHTTP+Reality config dict from VpnConfig fields."""
     return {
         "log": {
@@ -44,9 +45,9 @@ def _build_xray_config(vpn_config) -> dict:
                     "security": "reality",
                     "realitySettings": {
                         "show": False,
-                        "dest": f"{vpn_config.reality_sni}:443",
+                        "dest": f"{sni}:443",
                         "xver": 0,
-                        "serverNames": [vpn_config.reality_sni],
+                        "serverNames": [sni],
                         "privateKey": vpn_config.reality_private_key,
                         "shortIds": [vpn_config.reality_short_id]
                     },
@@ -88,7 +89,7 @@ def _build_xray_config(vpn_config) -> dict:
     }
 
 
-def _install_xray_sync(ip: str, config: Config) -> None:
+def _install_xray_sync(ip: str, config: Config, chosen_sni: str) -> None:
     """
     SSH into the server and install + configure Xray.
 
@@ -137,7 +138,7 @@ def _install_xray_sync(ip: str, config: Config) -> None:
 
         # Step 3: Write Xray config via SFTP
         logger.info("[%s] Writing Xray config ...", ip)
-        xray_config = _build_xray_config(config.vpn)
+        xray_config = _build_xray_config(config.vpn, chosen_sni)
         config_json = json.dumps(xray_config, indent=2)
 
         sftp = ssh.open_sftp()
@@ -293,9 +294,13 @@ async def rotate(
         raise RuntimeError(f"All {len(queue)} slots in rotation_queue failed. Last error: {last_exc}")
 
     try:
+        # Pick a random SNI from the pool for this rotation
+        chosen_sni = random.choice(config.vpn.reality_sni)
+        logger.info("Selected SNI: %s (from pool of %d)", chosen_sni, len(config.vpn.reality_sni))
+
         # Step 4 — Install Xray via SSH (PRV-03)
         logger.info("Installing Xray on %s ...", new_server.public_ip)
-        await asyncio.to_thread(_install_xray_sync, new_server.public_ip, config)
+        await asyncio.to_thread(_install_xray_sync, new_server.public_ip, config, chosen_sni)
         logger.info("Xray installed on %s.", new_server.public_ip)
 
         # Step 5 — Verify VLESS reachable (PRV-04)
@@ -342,5 +347,6 @@ async def rotate(
         current_provider=chosen_provider,
         current_location=location_id,
         current_ip=new_server.public_ip,
+        current_sni=chosen_sni,
     )
     return new_state

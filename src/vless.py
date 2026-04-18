@@ -11,7 +11,7 @@ import urllib.parse
 from src.config import VpnConfig
 
 
-def build_vless_uri(vpn_config: VpnConfig) -> str:
+def build_vless_uri(vpn_config: VpnConfig, current_sni: str = "") -> str:
     """
     Build a vless:// URI from the given VPN config.
 
@@ -20,16 +20,19 @@ def build_vless_uri(vpn_config: VpnConfig) -> str:
 
     Args:
         vpn_config: VPN configuration containing UUID, Reality keypair, and domain.
+        current_sni: The SNI chosen at the last rotation. If empty, falls back to
+            the first entry in vpn_config.reality_sni.
 
     Returns:
         A vless:// URI string suitable for import into Xray/sing-box clients.
     """
+    sni = current_sni if current_sni else vpn_config.reality_sni[0]
     query = urllib.parse.urlencode(
         {
             "security": "reality",
             "pbk": vpn_config.reality_public_key,
             "sid": vpn_config.reality_short_id,
-            "sni": vpn_config.reality_sni,
+            "sni": sni,
             "type": "xhttp",
             "fp": "chrome",
         }
