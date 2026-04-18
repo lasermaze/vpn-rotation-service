@@ -212,3 +212,116 @@ async def test_second_rotation_dropped_when_lock_held():
     assert any("already in progress" in t.lower() for t in sent_texts), (
         f"Expected 'already in progress' in admin message, got: {sent_texts}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Fallback transport broadcast tests (FM-05, FM-06)
+# ---------------------------------------------------------------------------
+
+
+def make_config_mock_with_fallbacks(**overrides):
+    """Config mock with fallback transport fields."""
+    config = make_config_mock()
+    config.vpn = MagicMock()
+    config.vpn.uuid = "test-uuid"
+    config.vpn.domain = "your-domain.com"
+    config.vpn.port = 8443
+    config.vpn.reality_public_key = "pubkey123"
+    config.vpn.reality_short_id = "abcd1234"
+    config.vpn.reality_sni = ["www.microsoft.com"]
+    config.vpn.transport = "xhttp"
+    config.vpn.xray_min_version = "v26.3"
+    config.vpn.xdns_enabled = overrides.get("xdns_enabled", False)
+    config.vpn.xdns_domain = overrides.get("xdns_domain", "")
+    config.vpn.xicmp_enabled = overrides.get("xicmp_enabled", False)
+    config.vpn.xicmp_id = overrides.get("xicmp_id", 0)
+    config.vpn.mkcp_password = overrides.get("mkcp_password", "")
+    config.cloudflare = MagicMock()
+    config.cloudflare.api_key = "apikey"
+    config.cloudflare.zone_id = "zone123"
+    config.cloudflare.record_name = "your-domain.com"
+    return config
+
+
+@pytest.mark.asyncio
+async def test_rotation_task_broadcasts_fallback_uris_when_enabled():
+    """When xdns and xicmp enabled, broadcast includes XDNS and XICMP fallback URIs."""
+    config = make_config_mock_with_fallbacks(
+        xdns_enabled=True, xdns_domain="t.silverglass.live",
+        xicmp_enabled=True, xicmp_id=1234,
+    )
+    context = make_context()
+
+    mock_state = MagicMock()
+    mock_state.current_ip = "5.6.7.8"
+    mock_state.current_sni = "www.microsoft.com"
+
+    with (
+        patch("src.bot.load_state", return_value=MagicMock()),
+        patch("src.bot.rotate", new_callable=AsyncMock, return_value=mock_state),
+        patch("src.bot.save_state"),
+        patch("src.bot.update_dns"),
+        patch("src.bot.update_xdns_records") as mock_xdns_records,
+        patch("src.bot.build_vless_uri", return_value="vless://primary"),
+        patch("src.bot.build_vless_xdns_uri", return_value="vless://xdns-fallback") as mock_xdns_uri,
+        patch("src.bot.build_vless_xicmp_uri", return_value="vless://xicmp-fallback") as mock_xicmp_uri,
+    ):
+        await _make_rotation_task(config, context)
+
+    # Verify update_xdns_records was called (XDNS DNS record management)
+    mock_xdns_records.assert_called_once()
+
+    # Verify fallback URI builders were called
+    mock_xdns_uri.assert_called_once()
+    mock_xicmp_uri.assert_called_once()
+
+    # Verify broadcast messages contain all three URIs
+    sent_texts = [call.kwargs.get("text", "") for call in context.bot.send_message.call_args_list]
+    # Filter to broadcast messages (not "in progress" messages)
+    broadcast_texts = [t for t in sent_texts if "vless://" in t]
+    assert len(broadcast_texts) > 0, f"Expected broadcast messages with vless://, got: {sent_texts}"
+    for text in broadcast_texts:
+        assert "vless://primary" in text, f"Expected primary URI in broadcast: {text}"
+        assert "vless://xdns-fallback" in text, f"Expected XDNS URI in broadcast: {text}"
+        assert "vless://xicmp-fallback" in text, f"Expected XICMP URI in broadcast: {text}"
+        assert "XDNS" in text, f"Expected 'XDNS' label in broadcast: {text}"
+        assert "XICMP" in text, f"Expected 'XICMP' label in broadcast: {text}"
+
+
+@pytest.mark.asyncio
+async def test_rotation_task_no_fallback_uris_when_disabled():
+    """When xdns and xicmp disabled, broadcast has no XDNS/XICMP text, no update_xdns_records call."""
+    config = make_config_mock_with_fallbacks(
+        xdns_enabled=False, xicmp_enabled=False,
+    )
+    context = make_context()
+
+    mock_state = MagicMock()
+    mock_state.current_ip = "5.6.7.8"
+    mock_state.current_sni = "www.microsoft.com"
+
+    with (
+        patch("src.bot.load_state", return_value=MagicMock()),
+        patch("src.bot.rotate", new_callable=AsyncMock, return_value=mock_state),
+        patch("src.bot.save_state"),
+        patch("src.bot.update_dns"),
+        patch("src.bot.update_xdns_records") as mock_xdns_records,
+        patch("src.bot.build_vless_uri", return_value="vless://primary"),
+        patch("src.bot.build_vless_xdns_uri") as mock_xdns_uri,
+        patch("src.bot.build_vless_xicmp_uri") as mock_xicmp_uri,
+    ):
+        await _make_rotation_task(config, context)
+
+    # update_xdns_records should NOT be called
+    mock_xdns_records.assert_not_called()
+
+    # Fallback URI builders should NOT be called
+    mock_xdns_uri.assert_not_called()
+    mock_xicmp_uri.assert_not_called()
+
+    # Broadcast messages should NOT contain XDNS or XICMP text
+    sent_texts = [call.kwargs.get("text", "") for call in context.bot.send_message.call_args_list]
+    broadcast_texts = [t for t in sent_texts if "vless://" in t]
+    for text in broadcast_texts:
+        assert "XDNS" not in text, f"Unexpected 'XDNS' in broadcast when disabled: {text}"
+        assert "XICMP" not in text, f"Unexpected 'XICMP' in broadcast when disabled: {text}"
