@@ -12,7 +12,7 @@ def make_vpn_config():
     vpn_config = MagicMock()
     vpn_config.uuid = "test-uuid"
     vpn_config.domain = "your-domain.com"
-    vpn_config.port = 443
+    vpn_config.port = 8443
     vpn_config.reality_public_key = "pubkey123"
     vpn_config.reality_short_id = "abcd1234"
     vpn_config.reality_sni = "www.microsoft.com"
@@ -23,11 +23,11 @@ def test_build_vless_uri_starts_with_correct_prefix():
     """build_vless_uri returns a string starting with 'vless://{uuid}@{domain}:{port}'."""
     vpn_config = make_vpn_config()
     uri = build_vless_uri(vpn_config)
-    assert uri.startswith("vless://test-uuid@your-domain.com:443?")
+    assert uri.startswith("vless://test-uuid@your-domain.com:8443?")
 
 
 def test_build_vless_uri_contains_required_query_params():
-    """build_vless_uri includes security=reality, pbk=, sid=, sni=, flow=xtls-rprx-vision."""
+    """build_vless_uri includes security=reality, pbk=, sid=, sni=, type=xhttp, no flow."""
     vpn_config = make_vpn_config()
     uri = build_vless_uri(vpn_config)
 
@@ -37,10 +37,25 @@ def test_build_vless_uri_contains_required_query_params():
     params = dict(urllib.parse.parse_qsl(query_string))
 
     assert params.get("security") == "reality"
-    assert params.get("flow") == "xtls-rprx-vision"
+    assert "flow" not in params
+    assert params.get("type") == "xhttp"
     assert params.get("pbk") == "pubkey123"
     assert params.get("sid") == "abcd1234"
     assert params.get("sni") == "www.microsoft.com"
+
+
+def test_build_vless_uri_no_flow_param():
+    """build_vless_uri must NOT include the flow key in the URI query string."""
+    vpn_config = make_vpn_config()
+    uri = build_vless_uri(vpn_config)
+
+    base_and_query = uri.split("#")[0]
+    query_string = base_and_query.split("?", 1)[1]
+    params = dict(urllib.parse.parse_qsl(query_string))
+
+    assert "flow" not in params
+    # Also verify the raw query string does not contain 'flow='
+    assert "flow=" not in query_string
 
 
 def test_build_vless_uri_uses_domain_not_ip():
