@@ -148,6 +148,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 6. Admin Controls | TBD | Not started | - |
 | 7. Interactive Installation Script | 3/3 | Complete   | 2026-03-04 |
 | 9. Transport Upgrade | 1/2 | In progress | - |
+| 10. SNI Pool | 0/2 | Not started | - |
 
 ### Phase 8: Rotate servers without rotating client keys — keep stable keys per user but swap underlying server IPs
 
@@ -179,15 +180,23 @@ Plans:
 - [x] 09-01-PLAN.md — Config schema + Xray server config generation (XHTTP, mux, TLS fragment, version pinning, port change)
 - [ ] 09-02-PLAN.md — VLESS URI builder update + all test suites updated for new transport defaults
 
-### Phase 10: SNI pool and Xray version pinning — replace hardcoded microsoft.com, pin Xray >= v26.3, Aparecium-safe
+### Phase 10: SNI pool — replace hardcoded microsoft.com with a rotated pool of verified SNI domains
 
-**Goal:** [To be planned]
-**Requirements**: TBD
+**Goal**: Each rotation picks a random SNI from a configurable pool of verified domains, eliminating the fingerprinting signal and single point of failure of a static hardcoded SNI value
+**Requirements**: SNI-01, SNI-02, SNI-03, SNI-04, SNI-05
 **Depends on:** Phase 9
-**Plans:** 0 plans
+**Plans:** 2 plans
+
+Requirements:
+- **SNI-01**: Config accepts reality_sni as a list of SNI domains
+- **SNI-02**: Existing single-string reality_sni configs are backward compatible (auto-normalized to list)
+- **SNI-03**: Each rotation randomly selects one SNI from the pool for server config
+- **SNI-04**: The chosen SNI is persisted in state.json and used for VLESS URI generation
+- **SNI-05**: All existing tests pass with updated SNI pool logic; new tests cover list/string normalization, random selection, and state persistence
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 10 to break down)
+- [ ] 10-01-PLAN.md — Schema + state + logic: reality_sni List[str], current_sni in RotationState, random selection in rotation, VLESS URI threading
+- [ ] 10-02-PLAN.md — Test suite updates: fix broken mocks, add SNI pool coverage, full regression check
 
 ### Phase 11: Finalmask fallback transports — XDNS and XICMP emergency tunneling when Reality is blocked
 
