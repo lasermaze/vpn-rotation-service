@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-03-04T03:51:17.186Z"
+last_updated: "2026-04-18T22:39:53Z"
 progress:
-  total_phases: 7
+  total_phases: 9
   completed_phases: 6
-  total_plans: 13
-  completed_plans: 13
+  total_plans: 15
+  completed_plans: 14
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 7 COMPLETE — Interactive Installation Script (all 3 plans complete)
+**Current focus:** Phase 9 — Transport Upgrade (plan 1 of 2 complete)
 
 ## Current Position
 
-Phase: 7 of 7 (Interactive Installation Script) — COMPLETE
-Plan: 3 of 3 in phase — Plan 3 COMPLETE
-Status: Phase 7 complete — all plans done; milestone v1.0 feature-complete
-Last activity: 2026-03-04 — Phase 7 plan 03 complete: tests/test_install.py created with 15 unit tests for pure functions (_generate_reality_keypair, _derive_public_key, _build_rotation_queue). Total suite: 54 tests. Commit: 38d7d54.
+Phase: 9 of 13 (Transport Upgrade)
+Plan: 1 of 2 in phase — Plan 1 COMPLETE
+Status: Phase 9 plan 01 complete — XHTTP transport, mux, TLS fragment, version pinning, port 8443
+Last activity: 2026-04-18 — Phase 9 plan 01 complete: src/config.py and src/rotation.py updated for XHTTP transport with mux padding, TLS fragment, port 8443, Xray v26.3 pinning. Commits: 26835cb, 54b5e37.
 
-Progress: [█████████░] 90%
+Progress: [█████████░] 93%
 
 ## Performance Metrics
 
@@ -58,6 +58,7 @@ Progress: [█████████░] 90%
 | Phase 07-interactive-installation-script-with-guided-setup P01 | 2 | 2 tasks | 1 files |
 | Phase 07 P02 | 2 | 2 tasks | 1 files |
 | Phase 07-interactive-installation-script-with-guided-setup P03 | 2 | 1 tasks | 1 files |
+| Phase 09-transport-upgrade P01 | 7 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -103,11 +104,21 @@ Recent decisions affecting current work:
 - [Phase 07-02]: paramiko/datetime at top-level imports — both are hard dependencies; src.* deferred inside _run_first_rotation() to avoid import side effects
 - [Phase 07-02]: _ssh_exec copied verbatim from rotation.py — install.py is self-contained for deployment; asyncio loop guard added before asyncio.run()
 - [Phase 07-03]: 15 tests implemented (action block authoritative over behavior spec which listed 10 names)
+- [Phase 09-01]: Port changed from 443 to 8443 to avoid TSPU fingerprinting of VLESS+Reality on standard HTTPS port
+- [Phase 09-01]: XHTTP transport replaces TCP to defeat DPI flow-based detection of xtls-rprx-vision
+- [Phase 09-01]: Mux with padding added at inbound settings level per Xray v26.3 config schema
+- [Phase 09-01]: TLS fragment uses tlshello packets with 100-200 byte length and 10-20ms interval
+- [Phase 09-01]: Xray version pinned via --version flag in install-release.sh to ensure XHTTP support
 
 ### Roadmap Evolution
 
 - Phase 7 added: Interactive installation script with guided setup
 - Phase 8 added: Rotate servers without rotating client keys — keep stable keys per user but swap underlying server IPs
+- Phase 9 added: Transport upgrade — Xray v26.3+, XHTTP/3 primary, TLS fragment, mux, non-443 port
+- Phase 10 added: SNI pool and Xray version pinning — replace hardcoded microsoft.com, pin Xray >= v26.3, Aparecium-safe
+- Phase 11 added: Finalmask fallback transports — XDNS and XICMP emergency tunneling when Reality is blocked
+- Phase 12 added: Provider diversification — drop blocked Hetzner ranges, add obscure EU providers
+- Phase 13 added: Multi-hop relay — Russian VPS first hop to bypass cross-border DPI
 
 ### Pending Todos
 
@@ -119,6 +130,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-04
-Stopped at: Completed 07-interactive-installation-script-with-guided-setup-03-PLAN.md — tests/test_install.py created with 15 unit tests for pure functions. 54 tests total, all passing. Commit: 38d7d54.
+Last session: 2026-04-18
+Stopped at: Completed 09-01-PLAN.md — XHTTP transport, mux padding, TLS fragment, port 8443, Xray v26.3 pinning. Commits: 26835cb, 54b5e37.
 Resume file: None

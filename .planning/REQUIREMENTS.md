@@ -120,12 +120,20 @@ Updated during roadmap creation: 2026-03-02
 | ADM-03 | Phase 6 | Pending |
 | ADM-04 | Phase 6 | Pending |
 | ADM-05 | Phase 6 | Pending |
+| ANTI-01 | Phase 9 | Complete (09-01) |
+| ANTI-02 | Phase 9 | Complete (09-01) |
+| ANTI-03 | Phase 9 | Complete (09-01) |
+| ANTI-04 | Phase 9 | Complete (09-01) |
+| ANTI-05 | Phase 9 | Complete (09-01) |
+| ANTI-06 | Phase 9 | Complete (09-01) |
+| ANTI-07 | Phase 9 | Pending |
 
 **Coverage:**
 - v1 requirements: 28 total
-- Mapped to phases: 28
+- v2 anti-censorship requirements: 7 total (6 complete, 1 pending)
+- Mapped to phases: 35
 - Unmapped: 0 (complete coverage)
 
 ---
 *Requirements defined: 2026-03-02*
-*Last updated: 2026-03-03 — BOT-01, BOT-02, BOT-03 complete after Phase 2 execution*
+*Last updated: 2026-04-18 — ANTI-01 through ANTI-06 complete after Phase 9 plan 01 execution*

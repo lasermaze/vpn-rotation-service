@@ -147,6 +147,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 5. User Outage Reporting | 2/2 | Complete   | 2026-03-04 |
 | 6. Admin Controls | TBD | Not started | - |
 | 7. Interactive Installation Script | 3/3 | Complete   | 2026-03-04 |
+| 9. Transport Upgrade | 1/2 | In progress | - |
 
 ### Phase 8: Rotate servers without rotating client keys — keep stable keys per user but swap underlying server IPs
 
@@ -157,3 +158,63 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 Plans:
 - [ ] TBD (run /gsd:plan-phase 8 to break down)
+
+### Phase 9: Transport upgrade — Xray v26.3+, XHTTP/3 primary, TLS fragment, mux, non-443 port
+
+**Goal**: VPN connections resist current Russian DPI/TSPU blocking by switching from fingerprinted VLESS+TCP+Vision on port 443 to XHTTP transport with mux padding, TLS fragmentation, and a non-standard port on pinned Xray v26.3+
+**Requirements**: ANTI-01, ANTI-02, ANTI-03, ANTI-04, ANTI-05, ANTI-06, ANTI-07
+**Depends on:** Phase 8
+**Plans:** 2 plans
+
+Requirements:
+- **ANTI-01**: XHTTP transport replaces TCP in Xray server config
+- **ANTI-02**: xtls-rprx-vision flow removed from server and client configs
+- **ANTI-03**: Mux with padding added to Xray server config
+- **ANTI-04**: Default port changed from 443 to 8443
+- **ANTI-05**: TLS fragment added to freedom outbound
+- **ANTI-06**: Xray-core install pinned to >= v26.3
+- **ANTI-07**: VLESS URI updated for XHTTP transport (no flow, type=xhttp)
+
+Plans:
+- [x] 09-01-PLAN.md — Config schema + Xray server config generation (XHTTP, mux, TLS fragment, version pinning, port change)
+- [ ] 09-02-PLAN.md — VLESS URI builder update + all test suites updated for new transport defaults
+
+### Phase 10: SNI pool and Xray version pinning — replace hardcoded microsoft.com, pin Xray >= v26.3, Aparecium-safe
+
+**Goal:** [To be planned]
+**Requirements**: TBD
+**Depends on:** Phase 9
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 10 to break down)
+
+### Phase 11: Finalmask fallback transports — XDNS and XICMP emergency tunneling when Reality is blocked
+
+**Goal:** [To be planned]
+**Requirements**: TBD
+**Depends on:** Phase 10
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 11 to break down)
+
+### Phase 12: Provider diversification — drop blocked Hetzner ranges, add obscure EU providers
+
+**Goal:** [To be planned]
+**Requirements**: TBD
+**Depends on:** Phase 11
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 12 to break down)
+
+### Phase 13: Multi-hop relay — Russian VPS first hop to bypass cross-border DPI
+
+**Goal:** [To be planned]
+**Requirements**: TBD
+**Depends on:** Phase 12
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 13 to break down)
