@@ -87,8 +87,8 @@
 - [x] **FM-02**: Xray server config includes VLESS+mKCP+XDNS inbound on port 53 when xdns_enabled
 - [x] **FM-03**: Xray server config includes VLESS+mKCP+XICMP inbound when xicmp_enabled
 - [x] **FM-04**: Server provisioning opens UDP/53 firewall for XDNS, allows ICMP and sets sysctl for XICMP
-- [ ] **FM-05**: XDNS NS/A DNS records created/updated via Cloudflare API after rotation
-- [ ] **FM-06**: Fallback VLESS URIs (kcp+finalmask format) generated and broadcast to users alongside primary URI
+- [x] **FM-05**: XDNS NS/A DNS records created/updated via Cloudflare API after rotation
+- [x] **FM-06**: Fallback VLESS URIs (kcp+finalmask format) generated and broadcast to users alongside primary URI
 - [x] **FM-07**: Both transports disabled by default; existing configs and behavior unchanged
 
 ### Auto Health Monitoring
@@ -164,8 +164,8 @@ Updated during roadmap creation: 2026-03-02
 | FM-02 | Phase 11 | Complete |
 | FM-03 | Phase 11 | Complete |
 | FM-04 | Phase 11 | Complete |
-| FM-05 | Phase 11 | Pending |
-| FM-06 | Phase 11 | Pending |
+| FM-05 | Phase 11 | Complete |
+| FM-06 | Phase 11 | Complete |
 | FM-07 | Phase 11 | Complete |
 
 **Coverage:**

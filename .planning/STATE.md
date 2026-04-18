@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v26.3
 milestone_name: milestone
 status: in-progress
-last_updated: "2026-04-18T23:43:02Z"
+last_updated: "2026-04-18T23:50:36Z"
 progress:
   total_phases: 12
   completed_phases: 8
   total_plans: 20
-  completed_plans: 18
+  completed_plans: 19
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 11 IN PROGRESS — Finalmask Fallback Transports (1 of 3 plans complete)
+**Current focus:** Phase 11 IN PROGRESS — Finalmask Fallback Transports (2 of 3 plans complete)
 
 ## Current Position
 
 Phase: 11 of 13 (Finalmask Fallback Transports) -- IN PROGRESS
-Plan: 1 of 3 in phase -- Plan 1 COMPLETE
-Status: Phase 11 plan 01 complete -- fallback transport config fields and multi-inbound builder
-Last activity: 2026-04-18 -- Phase 11 plan 01 complete: VpnConfig extended with XDNS/XICMP fallback fields, multi-inbound Xray config builder, firewall/sysctl provisioning. 18 new tests, 82 total. Commits: d9ab21d..3b12698.
+Plan: 2 of 3 in phase -- Plan 2 COMPLETE
+Status: Phase 11 plan 02 complete -- XDNS record management, fallback VLESS URI builders, bot broadcast
+Last activity: 2026-04-18 -- Phase 11 plan 02 complete: XDNS Cloudflare NS/A record creation, VLESS URI builders for XDNS and XICMP with finalmask, bot broadcasts all enabled transport URIs. 15 new tests, 97 total. Commits: 396b6f4..eb8b8e3.
 
-Progress: [█████████░] 90%
+Progress: [█████████░] 95%
 
 ## Performance Metrics
 
@@ -63,6 +63,7 @@ Progress: [█████████░] 90%
 | Phase 10-sni-pool P01 | 2min | 2 tasks | 6 files |
 | Phase 10-sni-pool P02 | 2min | 2 tasks | 3 files |
 | Phase 11-finalmask P01 | 6min | 2 tasks | 4 files |
+| Phase 11-finalmask P02 | 5min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -125,6 +126,10 @@ Recent decisions affecting current work:
 - [Phase 11-01]: mkcp-aes128gcm placed after xdns/xicmp in finalmask udp array (outermost first)
 - [Phase 11-01]: XICMP sysctl persisted to /etc/sysctl.d/99-xicmp.conf for reboot survival
 - [Phase 11-01]: Primary inbound has no tag field (unchanged) -- only fallback inbounds are tagged
+- [Phase 11-02]: XDNS URI uses xdns_domain as host (client connects via DNS resolver, not directly to server)
+- [Phase 11-02]: XICMP URI uses server_ip directly as host (ICMP connects to server without DNS indirection)
+- [Phase 11-02]: NS record only created when missing (idempotent) -- A record always updated on rotation
+- [Phase 11-02]: Broadcast message conditionally appends fallback sections based on config flags
 
 ### Roadmap Evolution
 
@@ -147,5 +152,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-04-18
-Stopped at: Completed 11-01-PLAN.md -- Fallback transport config fields and multi-inbound builder. 18 new tests, 82 total pass. Phase 11 plan 1 of 3 complete.
+Stopped at: Completed 11-02-PLAN.md -- XDNS record management, fallback VLESS URI builders, bot broadcast. 15 new tests, 97 total pass. Phase 11 plan 2 of 3 complete.
 Resume file: None
