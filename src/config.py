@@ -31,7 +31,7 @@ class VpnConfig(BaseModel):
     reality_private_key: str
     reality_public_key: str = ""
     reality_short_id: str
-    reality_sni: str
+    reality_sni: List[str]
     domain: str
     port: int = 8443
     transport: str = "xhttp"
@@ -42,6 +42,13 @@ class VpnConfig(BaseModel):
     def uuid_not_empty(cls, v: str) -> str:
         if not v or v.startswith("YOUR_"):
             raise ValueError("vpn.uuid must be set to a real UUID")
+        return v
+
+    @field_validator("reality_sni", mode="before")
+    @classmethod
+    def normalize_sni(cls, v):
+        if isinstance(v, str):
+            return [v]
         return v
 
 

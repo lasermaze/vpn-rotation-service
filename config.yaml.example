@@ -53,4 +53,9 @@ vpn:
   reality_private_key: "YOUR_REALITY_PRIVATE_KEY"
   reality_public_key: "YOUR_REALITY_PUBLIC_KEY"
   reality_short_id: "YOUR_REALITY_SHORT_ID"
-  reality_sni: www.microsoft.com
+  reality_sni:
+    - www.microsoft.com
+    - www.apple.com
+    - www.amazon.com
+    - dl.google.com
+    - www.cloudflare.com

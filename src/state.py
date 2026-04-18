@@ -17,6 +17,7 @@ class RotationState:
     current_provider: str      # e.g. "hetzner"
     current_location: str      # e.g. "hel1"
     current_ip: str            # Public IPv4 of the running VPS
+    current_sni: str           # SNI chosen at last rotation (from reality_sni pool)
 
 
 def load_state(state_file: str) -> Optional[RotationState]:
@@ -35,6 +36,7 @@ def load_state(state_file: str) -> Optional[RotationState]:
             current_provider=data["current_provider"],
             current_location=data["current_location"],
             current_ip=data["current_ip"],
+            current_sni=data.get("current_sni", ""),
         )
     except (KeyError, json.JSONDecodeError) as exc:
         logger.warning("state.json unreadable (%s) — treating as no state", exc)
