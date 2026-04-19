@@ -149,7 +149,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 7. Interactive Installation Script | 3/3 | Complete   | 2026-03-04 |
 | 9. Transport Upgrade | 1/2 | In progress | - |
 | 10. SNI Pool | 2/2 | Complete    | 2026-04-18 |
-| 11. Finalmask Fallback Transports | 3/3 | Complete   | 2026-04-19 |
+| 11. Finalmask Fallback Transports | 3/3 | Complete    | 2026-04-19 |
 
 ### Phase 8: Rotate servers without rotating client keys — keep stable keys per user but swap underlying server IPs
 
