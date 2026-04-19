@@ -21,3 +21,6 @@ server-configs/
 
 # Stray files
 =*
+.venv-new/
+amnezia-key1.json
+rotate_to_vultr.py

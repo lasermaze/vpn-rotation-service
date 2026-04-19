@@ -72,7 +72,7 @@ def _build_xray_config(vpn_config, sni: str) -> dict:
             {
                 "type": "xdns",
                 "settings": {
-                    "domains": [vpn_config.xdns_domain]
+                    "domain": vpn_config.xdns_domain
                 }
             }
         ]

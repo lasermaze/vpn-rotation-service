@@ -279,7 +279,7 @@ def test_build_xray_config_xdns_inbound():
     assert xdns_ib["streamSettings"]["kcpSettings"]["mtu"] == 900
     fm = xdns_ib["streamSettings"]["finalmask"]["udp"]
     assert fm[0]["type"] == "xdns"
-    assert fm[0]["settings"]["domains"] == ["t.example.com"]
+    assert fm[0]["settings"]["domain"] == "t.example.com"
 
 
 def test_build_xray_config_xicmp_inbound():
