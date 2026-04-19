@@ -37,7 +37,7 @@ def valid_config_dict():
             "domain": "your-domain.com",
             "port": 8443,
             "transport": "xhttp",
-            "xray_min_version": "v26.3",
+            "xray_min_version": "v26.3.27",
         },
         "cloudflare": {
             "api_key": "test-cf-key-xyz789",

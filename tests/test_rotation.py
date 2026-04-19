@@ -65,7 +65,7 @@ def make_config_mock(rotation_queue=None, **vpn_overrides):
     config.vpn.reality_short_id = "shortid"
     config.vpn.reality_sni = ["www.example.com", "www.apple.com"]
     config.vpn.transport = "xhttp"
-    config.vpn.xray_min_version = "v26.3"
+    config.vpn.xray_min_version = "v26.3.27"
     # Fallback transport defaults
     config.vpn.xdns_enabled = False
     config.vpn.xdns_domain = ""

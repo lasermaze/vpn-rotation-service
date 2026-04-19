@@ -35,7 +35,7 @@ class VpnConfig(BaseModel):
     domain: str
     port: int = 8443
     transport: str = "xhttp"
-    xray_min_version: str = "v26.3"
+    xray_min_version: str = "v26.3.27"
     # Fallback transport fields (XDNS / XICMP emergency tunneling)
     xdns_enabled: bool = False
     xdns_domain: str = ""        # e.g., "t.silverglass.live"

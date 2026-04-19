@@ -230,7 +230,7 @@ def make_config_mock_with_fallbacks(**overrides):
     config.vpn.reality_short_id = "abcd1234"
     config.vpn.reality_sni = ["www.microsoft.com"]
     config.vpn.transport = "xhttp"
-    config.vpn.xray_min_version = "v26.3"
+    config.vpn.xray_min_version = "v26.3.27"
     config.vpn.xdns_enabled = overrides.get("xdns_enabled", False)
     config.vpn.xdns_domain = overrides.get("xdns_domain", "")
     config.vpn.xicmp_enabled = overrides.get("xicmp_enabled", False)

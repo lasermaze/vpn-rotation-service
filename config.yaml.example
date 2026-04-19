@@ -48,7 +48,7 @@ vpn:
   domain: your-domain.com
   port: 8443
   transport: xhttp
-  xray_min_version: v26.3
+  xray_min_version: v26.3.27
   uuid: "YOUR_VLESS_UUID"
   reality_private_key: "YOUR_REALITY_PRIVATE_KEY"
   reality_public_key: "YOUR_REALITY_PUBLIC_KEY"
