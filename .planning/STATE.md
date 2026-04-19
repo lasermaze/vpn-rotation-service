@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v26.3
 milestone_name: milestone
 status: in-progress
-last_updated: "2026-04-18T23:50:36Z"
+last_updated: "2026-04-18T23:58:37Z"
 progress:
   total_phases: 12
-  completed_phases: 8
+  completed_phases: 9
   total_plans: 20
-  completed_plans: 19
+  completed_plans: 20
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** When the current server gets blocked, rotation completes automatically — the user's config keeps working within minutes.
-**Current focus:** Phase 11 IN PROGRESS — Finalmask Fallback Transports (2 of 3 plans complete)
+**Current focus:** Phase 11 COMPLETE — Finalmask Fallback Transports (3 of 3 plans complete)
 
 ## Current Position
 
-Phase: 11 of 13 (Finalmask Fallback Transports) -- IN PROGRESS
-Plan: 2 of 3 in phase -- Plan 2 COMPLETE
-Status: Phase 11 plan 02 complete -- XDNS record management, fallback VLESS URI builders, bot broadcast
-Last activity: 2026-04-18 -- Phase 11 plan 02 complete: XDNS Cloudflare NS/A record creation, VLESS URI builders for XDNS and XICMP with finalmask, bot broadcasts all enabled transport URIs. 15 new tests, 97 total. Commits: 396b6f4..eb8b8e3.
+Phase: 11 of 13 (Finalmask Fallback Transports) -- COMPLETE
+Plan: 3 of 3 in phase -- Plan 3 COMPLETE
+Status: Phase 11 complete -- all fallback transport tests verified, 100 tests passing
+Last activity: 2026-04-18 -- Phase 11 plan 03 complete: Fallback transport test coverage. 3 new gap tests (firewall regression, bot broadcast conditional). 100 total tests, zero regressions. Commits: f155aaa..d24c41d.
 
-Progress: [█████████░] 95%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -64,6 +64,7 @@ Progress: [█████████░] 95%
 | Phase 10-sni-pool P02 | 2min | 2 tasks | 3 files |
 | Phase 11-finalmask P01 | 6min | 2 tasks | 4 files |
 | Phase 11-finalmask P02 | 5min | 2 tasks | 6 files |
+| Phase 11-finalmask P03 | 5min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -130,6 +131,8 @@ Recent decisions affecting current work:
 - [Phase 11-02]: XICMP URI uses server_ip directly as host (ICMP connects to server without DNS indirection)
 - [Phase 11-02]: NS record only created when missing (idempotent) -- A record always updated on rotation
 - [Phase 11-02]: Broadcast message conditionally appends fallback sections based on config flags
+- [Phase 11-03]: Most plan-specified tests already existed from Plans 01/02 TDD -- only gaps filled to avoid duplication
+- [Phase 11-03]: Bot fallback tests mock the full rotation pipeline to verify conditional URI inclusion
 
 ### Roadmap Evolution
 
@@ -152,5 +155,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-04-18
-Stopped at: Completed 11-02-PLAN.md -- XDNS record management, fallback VLESS URI builders, bot broadcast. 15 new tests, 97 total pass. Phase 11 plan 2 of 3 complete.
+Stopped at: Completed 11-03-PLAN.md -- Fallback transport test coverage. 3 gap tests added, 100 total pass. Phase 11 complete (3 of 3 plans).
 Resume file: None
